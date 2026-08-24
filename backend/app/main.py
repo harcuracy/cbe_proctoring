@@ -1,5 +1,8 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
 
 from app.database.database import Base, engine
 
@@ -42,6 +45,18 @@ from app.routers import attempt_details
 from app.routers.analytics import router as analytics_router
 from app.routers.pdf_reports import router as pdf_reports_router
 
+load_dotenv()
+
+cors_origins = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5173"
+)
+
+allowed_origins = [
+    origin.strip()
+    for origin in cors_origins.split(",")
+    if origin.strip()
+]
 
 Base.metadata.create_all(bind=engine)
 
@@ -54,9 +69,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

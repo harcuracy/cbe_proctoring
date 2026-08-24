@@ -1,22 +1,9 @@
-import axios from "axios";
+import api from "./api";
 
-const API =
-"http://127.0.0.1:8000/attempt-details";
+export const getAttemptDetails = async (attemptId) => {
+  const response = await api.get(
+    `/attempt-details/${attemptId}`
+  );
 
-export const getAttemptDetails = async(id)=>{
-
-    const token =
-    localStorage.getItem("token");
-
-    const response =
-    await axios.get(`${API}/${id}`,{
-
-        headers:{
-            Authorization:`Bearer ${token}`
-        }
-
-    });
-
-    return response.data;
-
-}
+  return response.data;
+};
