@@ -7,6 +7,29 @@ The system allows students to take online examinations while AI-based proctoring
 Administrators can manage exams, questions, users, review AI-generated suspicious activity reports, monitor student performance, and analyze examination behavior.
 
 ---
+## Live Demo
+
+### Frontend
+https://ai-exam-proctoring-system-ruddy.vercel.app
+
+### Backend API
+https://ai-exam-proctoring-backend.onrender.com
+
+### Swagger API Documentation
+https://ai-exam-proctoring-backend.onrender.com/docs
+
+## Deployment
+
+The application is deployed using:
+
+- **Frontend:** Vercel
+- **Backend:** Render
+- **Database:** Neon PostgreSQL
+- **Source Code:** GitHub
+
+The frontend communicates with the deployed FastAPI backend using environment-based API configuration.
+
+Production WebSocket connections automatically use `wss://` when the backend is served over HTTPS.
 
 ## Features
 
