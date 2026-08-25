@@ -1,10 +1,11 @@
 import cv2
 
+import os
+
 from app.ai import status
 from app.ai.face_detector import detect_faces
 from app.ai.eye_tracker import track_eyes
 from app.ai.head_pose import detect_head_pose
-from app.ai.object_detector import detect_objects
 
 from app.ai.dashboard_overlay import draw_dashboard
 from app.ai.suspicious_score import (
@@ -41,24 +42,38 @@ def get_latest_event():
 
 
 def process_frame(frame):
-    """
-    Process one frame received from the browser.
-
-    This is used by the deployed FastAPI application.
-    """
 
     # ----------------------------
-    # AI Detection
+    # Lightweight AI modules
     # ----------------------------
 
     frame = detect_faces(frame)
     frame = track_eyes(frame)
     frame = detect_head_pose(frame)
-    frame = detect_objects(frame)
 
     # ----------------------------
-    # Current AI Status
+    # Optional YOLO phone detector
     # ----------------------------
+
+    enable_phone_detection = (
+        os.getenv(
+            "ENABLE_PHONE_DETECTION",
+            "false"
+        ).lower() == "true"
+    )
+
+    if enable_phone_detection:
+
+        # Import YOLO only when explicitly enabled.
+        # Prevents PyTorch/Ultralytics from consuming
+        # Render Free memory during normal proctoring.
+        from app.ai.object_detector import detect_objects
+
+        frame = detect_objects(frame)
+
+    else:
+
+        status.phone_detected = False
 
     result = {
         "face_count": getattr(
@@ -91,7 +106,6 @@ def process_frame(frame):
     }
 
     return frame, result
-
 
 def run_proctor():
     """

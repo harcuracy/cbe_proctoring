@@ -300,7 +300,7 @@ function AIProctor() {
       intervalRef.current =
         setInterval(
           sendFrameToAI,
-          2000
+          5000
         );
 
     };
