@@ -1,10 +1,10 @@
 # AI Exam Proctoring System
 
-An AI-powered online examination and proctoring platform built using **FastAPI, React, PostgreSQL, OpenCV, MediaPipe, and YOLOv8**.
+An AI-powered online examination and proctoring platform built with **FastAPI, React, PostgreSQL, OpenCV, MediaPipe, and YOLOv8**.
 
-The system allows students to take online examinations while AI-based proctoring monitors suspicious activities such as multiple faces, looking away, abnormal head movement, and other suspicious behaviour.
+The platform allows students to take online examinations while AI-based proctoring monitors suspicious behaviour such as multiple faces, looking away, abnormal head movement, tab switching, and other examination violations.
 
-Administrators can manage users, exams, and questions, review AI-generated suspicious activity reports, monitor student performance, and analyze individual examination attempts.
+Administrators can manage users, exams, and questions, monitor student performance, review suspicious activities, generate exam-wise PDF reports, analyze individual attempts, and view exam-wise leaderboards and toppers.
 
 ---
 
@@ -37,79 +37,191 @@ The application is deployed using:
 - **Database:** Neon PostgreSQL
 - **Source Code:** GitHub
 
-The frontend communicates with the deployed FastAPI backend using environment-based API configuration.
+The React frontend communicates with the FastAPI backend using environment-based API configuration.
 
-Production WebSocket connections automatically use `wss://` when the backend is served over HTTPS.
+Production WebSocket connections automatically use secure `wss://` communication when the backend is served over HTTPS.
 
 ---
 
-## Features
+# Key Features
 
-### Student Features
+## Student Features
 
-- Student registration and login
-- JWT-based authentication
-- Role-based access control
+- Student registration
+- Student login
+- JWT authentication
+- Role-based authorization
+- Student dashboard
 - View available exams
 - Select and start an exam
-- Timed online examination
-- Multiple-choice question answering
-- Automatic exam submission
-- Exam result display
+- Timed examinations
+- Multiple-choice questions
+- Previous and Next question navigation
+- Automatic timer submission
+- Manual exam submission
+- Automatic submission after serious proctoring violations
+- Exam results
+- Correct / incorrect answer review
+- Unanswered-question handling
 - Exam history
-- Browser-based camera monitoring
-- AI-powered live proctoring
-- Suspicious activity monitoring during exams
+- Browser camera monitoring
+- Live AI proctoring
+- Suspicious activity warnings
+- Tab-switch detection
 
-### AI Proctoring Features
+---
+
+## Admin Features
+
+- Admin dashboard
+- User management
+- Secure admin creation
+- Exam management
+- Question management
+- AI reports dashboard
+- Exam-wise student reports
+- Individual student PDF reports
+- Student performance analytics
+- Exam-wise leaderboard
+- Topper identification
+- Overall leaderboard
+- Advanced analytics
+- Attempt details
+- AI event replay
+- AI activity timeline
+- Risk analysis
+- AI event history
+- Search and filters
+- CSV export
+- PDF export
+
+---
+
+# AI Proctoring Features
+
+The system currently supports:
 
 - Face detection
 - Multiple-face detection
-- Eye movement monitoring
+- Eye monitoring
 - Look-away detection
 - Head pose detection
 - Looking left detection
 - Looking right detection
+- Looking up detection
 - Looking down detection
+- Tab-switch detection
+- Fullscreen-exit violation support
+- Mobile phone detection support
 - Suspicious activity scoring
-- AI event logging
+- AI event persistence
+- Attempt-based event tracking
+- Warning popups
+- Automatic exam termination
+- Real-time WebSocket updates
 - Browser camera frame analysis
-- Real-time proctoring status
-- WebSocket communication
-- Suspicious event reporting
-- Exam-attempt event association
-- Risk-level analysis
-
-### Admin Features
-
-- Admin dashboard
-- User management
-- Secure admin account creation
-- Exam management
-- Question management
-- AI reports dashboard
-- Student performance dashboard
-- Advanced analytics
-- Attempt details
-- Suspicious activity timeline
-- Student rankings
-- Risk analysis
-- AI event history
-- CSV report export
-- PDF report generation
 
 ---
 
-## AI Proctoring Flow
+# Suspicious Activity Point System
 
-The deployed application processes camera frames using the following workflow:
+Each suspicious action contributes points to the current examination attempt.
+
+| Activity | Points |
+|---|---:|
+| Looking Left | +2 |
+| Looking Right | +2 |
+| Looking Up | +2 |
+| Looking Down | +2 |
+| Looking Away | +2 |
+| Multiple Faces Detected | +5 |
+| Tab Switching | +5 |
+| Fullscreen Exit | +5 |
+| Mobile Phone Detected | +10 |
+
+> Mobile phone detection is only active when YOLO phone detection is enabled on the backend.
+
+---
+
+# Warning and Auto-Termination Rules
+
+The accumulated suspicious score determines the warning level.
+
+| Suspicious Score | Action |
+|---|---|
+| 0–29 | Normal monitoring |
+| 30 | First warning |
+| 50 | Strong warning |
+| 80 | Critical warning |
+| 100 | Automatic exam termination and submission |
+
+## Special Tab-Switch Rule
+
+Tab switching has an additional independent termination rule.
+
+```text
+1st Tab Switch → +5 points
+2nd Tab Switch → +5 points
+3rd Tab Switch → +5 points + Immediate Exam Termination
+```
+
+Therefore, the exam is automatically terminated on the **third tab switch**, even if the overall suspicious score has not reached 100.
+
+---
+
+# Standardized Risk Levels
+
+Risk levels are calculated using the total suspicious points associated with an examination attempt.
+
+| Total Suspicious Points | Risk Level |
+|---|---|
+| 0–29 | Low |
+| 30–49 | Warning |
+| 50–79 | Medium |
+| 80–99 | High |
+| 100+ | Critical |
+
+The same thresholds are used across:
+
+- AI Reports
+- Advanced Analytics
+- Attempt Details
+- Individual PDF reports
+
+---
+
+# Suspicious Score Reset
+
+Every new examination attempt starts with a fresh AI monitoring state.
+
+When a new attempt begins:
+
+```text
+Suspicious Score → 0
+Tab Switch Count → 0
+Latest Event → None
+AI Event Flags → Reset
+```
+
+Previous AI events are **not deleted**.
+
+They remain stored in PostgreSQL and continue to be available for:
+
+- Attempt Details
+- AI Reports
+- PDF reports
+- Advanced Analytics
+
+---
+
+# AI Proctoring Flow
 
 ```text
 Student Camera
       ↓
 React Frontend
       ↓
-Browser Captures Camera Frame
+Browser Captures Compressed Camera Frame
       ↓
 POST /proctor/analyze-frame
       ↓
@@ -117,49 +229,79 @@ FastAPI Backend
       ↓
 OpenCV + MediaPipe
       ↓
-Face / Eye / Head Detection
+Face / Eye / Head Analysis
       ↓
-Suspicious Activity Score
+Suspicious Event Detection
+      ↓
+Suspicious Score Updated
       ↓
 AI Event Stored in PostgreSQL
+      ↓
+WebSocket / API Status Update
       ↓
 Admin Reports and Analytics
 ```
 
-Camera frames are periodically captured by the React frontend and sent to the FastAPI backend for AI analysis.
+The student's webcam is accessed directly from the browser.
 
-This architecture allows the deployed backend to analyze the student's browser camera instead of trying to access a webcam attached directly to the cloud server.
+The frontend periodically captures frames and sends them to the backend for processing. This allows AI proctoring to work in cloud deployment without requiring the Render server to access the student's physical webcam.
 
 ---
 
-## AI Detection Available in Production
+# Browser Violation Monitoring
 
-The currently deployed version supports:
+The frontend also detects browser-level examination violations.
+
+## Tab Switching
+
+The application monitors:
+
+- Browser tab visibility changes
+- Window focus loss
+
+Duplicate browser events are suppressed to avoid recording the same switch twice.
+
+Each recorded tab switch:
+
+```text
++5 suspicious points
+```
+
+The third recorded tab switch terminates and automatically submits the exam.
+
+---
+
+# AI Detection Available in Production
+
+The deployed Render version currently supports:
 
 - Face detection
 - Multiple-face detection
-- Eye/look-away detection
-- Head pose detection
-- Looking left detection
-- Looking right detection
-- Looking down detection
-- Suspicious activity scoring
+- Eye/look-away monitoring
+- Head pose monitoring
+- Looking left/right/up/down detection
+- Suspicious score calculation
 - AI event persistence
+- Attempt association
+- Browser violation logging
 - Risk analysis
-- Attempt-based AI event tracking
-- Admin event reporting
+- Admin reporting
 
 These features have been tested successfully in the deployed application.
 
 ---
 
-## YOLO Phone Detection
+# YOLO Phone Detection
 
-YOLOv8-based mobile phone detection is included in the project source code.
+YOLOv8-based mobile phone detection is included in the project.
 
-However, mobile phone detection is currently disabled on the **Render Free** deployment because loading **YOLO, PyTorch, MediaPipe, and OpenCV** together requires more memory than the 512 MB free instance can reliably provide.
+The model is stored at:
 
-Phone detection can be enabled on a higher-memory deployment using:
+```text
+backend/yolov8n.pt
+```
+
+Phone detection can be enabled using:
 
 ```env
 ENABLE_PHONE_DETECTION=true
@@ -171,17 +313,251 @@ For the current Render Free deployment:
 ENABLE_PHONE_DETECTION=false
 ```
 
-The YOLO model file is included in the backend project as:
+YOLO phone detection is disabled in the current free deployment because loading **YOLO/PyTorch, MediaPipe, and OpenCV** together requires more memory than the free Render instance can reliably provide.
+
+MediaPipe-based face, eye, and head monitoring remains enabled.
+
+---
+
+# Exam Result Calculation
+
+Results are calculated using the complete number of questions in the selected exam.
+
+Example:
 
 ```text
-backend/yolov8n.pt
+Total Questions: 2
+Correct Answers: 1
+
+Score: 1 / 2
+Percentage: 50%
+```
+
+Unanswered questions are included in the review as:
+
+```text
+Your Answer: Not Answered
+Result: Incorrect
+```
+
+This prevents incomplete attempts from incorrectly displaying results such as:
+
+```text
+1 / 1
+100%
+```
+
+when the examination actually contains multiple questions.
+
+---
+
+# Exam-Wise Student PDF Reports
+
+Administrators can select an exam and view all attempts associated with that exam.
+
+Each attempt provides an individual downloadable PDF report.
+
+The PDF contains:
+
+## Student Details
+
+- Student name
+- Email
+- Student ID
+- Attempt ID
+
+## Exam Details
+
+- Exam title
+- Subject
+- Duration
+- Score
+- Total marks
+- Attempt date
+
+## Question Report
+
+For every question:
+
+- Question
+- Option A
+- Option B
+- Option C
+- Option D
+- Student answer
+- Correct answer
+- Correct / Incorrect / Not Answered status
+
+## AI Proctoring Summary
+
+- Total AI events
+- Total suspicious points
+- Tab-switch count
+- Risk level
+
+## Suspicious Activity History
+
+Each recorded event contains:
+
+- Event name
+- Points
+- Timestamp
+
+PDF generation is handled by the FastAPI backend using **ReportLab**.
+
+---
+
+# Exam-Wise Leaderboard
+
+Administrators can select an exam and view rankings for that specific examination.
+
+The leaderboard displays:
+
+- Rank
+- Student name
+- Score
+- Percentage
+- Number of attempts
+- Best attempt ID
+
+The system uses each student's **best attempt** for the selected exam.
+
+Example:
+
+```text
+Rank   Student        Score     Percentage
+-------------------------------------------
+🥇     Student A      9 / 10       90%
+🥈     Student B      8 / 10       80%
+🥉     Student C      7 / 10       70%
 ```
 
 ---
 
-## Technology Stack
+# Topper Identification
 
-### Frontend
+For every selected exam, the highest-ranked student is displayed separately as the topper.
+
+Example:
+
+```text
+🏆 Topper
+
+Student: Student A
+Score: 9 / 10
+Percentage: 90%
+Best Attempt: #57
+```
+
+The system also prevents historical/inconsistent attempt values from displaying percentages above 100%.
+
+---
+
+# Student Performance Analytics
+
+The Student Performance dashboard includes:
+
+- Total students
+- Total attempts
+- Average score
+- Highest score
+- Average score by student
+- Pass / fail analytics
+- Student performance table
+- Exam-wise leaderboard
+- Topper
+- Overall student leaderboard
+
+---
+
+# Advanced Analytics
+
+The Advanced Analytics module provides:
+
+- Total examination attempts
+- Critical-risk attempts
+- High-risk attempts
+- Medium-risk attempts
+- Warning-level attempts
+- Low-risk attempts
+- Average AI points
+- Average AI events
+- Average examination score
+- Risk distribution
+- Exam-wise suspicious points
+- Student-wise suspicious points
+- Suspicious activity trend
+- Top suspicious students
+- Search
+- Risk filtering
+- Date filtering
+- Pagination
+- CSV export
+- PDF export
+
+---
+
+# Attempt Details
+
+Administrators can open an individual attempt and view:
+
+- Student information
+- Exam information
+- Exam score
+- Total AI events
+- Total suspicious points
+- Overall risk
+- Average event points
+- Most common suspicious event
+- Event-distribution chart
+- Event-points chart
+- Examination replay
+- AI event timeline
+- Complete AI event history
+
+## Individual Event Weight
+
+Individual AI events are displayed using event weight rather than overall attempt risk.
+
+```text
+2 points  → Minor
+5 points  → Moderate
+10 points → Major
+```
+
+Overall attempt risk is calculated separately using the standardized risk thresholds.
+
+---
+
+# Real-Time Monitoring
+
+The application uses WebSockets for live AI monitoring.
+
+Local development:
+
+```text
+ws://127.0.0.1:8000/ws/proctor
+```
+
+Production:
+
+```text
+wss://ai-exam-proctoring-backend.onrender.com/ws/proctor
+```
+
+WebSockets can provide live updates such as:
+
+- Suspicious score
+- Face count
+- Eye status
+- Head status
+- Latest suspicious event
+
+---
+
+# Technology Stack
+
+## Frontend
 
 - React
 - Vite
@@ -190,24 +566,26 @@ backend/yolov8n.pt
 - React Router
 - Recharts
 - jsPDF
+- jsPDF AutoTable
 - HTML5 MediaDevices API
 
-### Backend
+## Backend
 
-- Python
+- Python 3.12
 - FastAPI
 - SQLAlchemy
 - Pydantic
 - JWT Authentication
 - WebSockets
 - Uvicorn
+- ReportLab
 
-### Database
+## Database
 
 - PostgreSQL
 - Neon PostgreSQL
 
-### AI / Computer Vision
+## AI / Computer Vision
 
 - OpenCV
 - MediaPipe
@@ -215,31 +593,35 @@ backend/yolov8n.pt
 - Ultralytics
 - TensorFlow Lite
 
-### Deployment
+## Deployment
 
 - Vercel
 - Render
-- Neon PostgreSQL
+- Neon
 - GitHub
 
 ---
 
-## Project Structure
+# Project Structure
 
 ```text
 AI-Exam-Proctoring-System/
 │
 ├── backend/
+│   │
 │   ├── app/
 │   │   ├── ai/
 │   │   │   ├── audio_detector.py
+│   │   │   ├── current_attempt.py
+│   │   │   ├── event_flags.py
 │   │   │   ├── eye_tracker.py
 │   │   │   ├── face_detector.py
 │   │   │   ├── head_pose.py
 │   │   │   ├── object_detector.py
 │   │   │   ├── proctor_engine.py
 │   │   │   ├── suspicious_score.py
-│   │   │   └── websocket_manager.py
+│   │   │   ├── websocket_manager.py
+│   │   │   └── ...
 │   │   │
 │   │   ├── auth/
 │   │   ├── database/
@@ -247,14 +629,16 @@ AI-Exam-Proctoring-System/
 │   │   ├── routers/
 │   │   ├── schemas/
 │   │   ├── services/
-│   │   └── utils/
+│   │   ├── utils/
+│   │   └── main.py
 │   │
 │   ├── .env.example
-│   ├── requirements.txt
 │   ├── create_tables.py
+│   ├── requirements.txt
 │   └── yolov8n.pt
 │
 ├── frontend/
+│   │
 │   ├── public/
 │   ├── src/
 │   │   ├── assets/
@@ -268,7 +652,9 @@ AI-Exam-Proctoring-System/
 │   │   └── utils/
 │   │
 │   ├── .env.example
+│   ├── index.html
 │   ├── package.json
+│   ├── package-lock.json
 │   ├── vite.config.js
 │   └── vercel.json
 │
@@ -278,9 +664,133 @@ AI-Exam-Proctoring-System/
 
 ---
 
-## Installation
+# Database Structure
 
-### 1. Clone the Repository
+The project uses PostgreSQL hosted on Neon.
+
+Major database entities include:
+
+```text
+Users
+Exams
+Questions
+Exam Attempts
+Student Answers
+AI Events
+```
+
+## Main Relationships
+
+```text
+User
+  ↓
+ExamAttempt
+  ↓
+Exam
+
+ExamAttempt
+  ↓
+StudentAnswer
+  ↓
+Question
+
+ExamAttempt
+  ↓
+AIEvent
+```
+
+This allows all examination answers and AI events to remain connected to the correct examination attempt.
+
+---
+
+# Authentication and Authorization
+
+The application uses JWT-based authentication with role-based authorization.
+
+Supported roles:
+
+```text
+student
+admin
+```
+
+## Student Registration
+
+Public registration automatically creates a student account.
+
+Users cannot assign themselves the administrator role through public registration.
+
+## Admin Creation
+
+An existing administrator can create another administrator through the secure User Management module.
+
+---
+
+# Student Workflow
+
+```text
+Register / Login
+      ↓
+Student Dashboard
+      ↓
+Select Exam
+      ↓
+Start New Attempt
+      ↓
+AI State Reset
+      ↓
+Camera Permission
+      ↓
+AI Monitoring Starts
+      ↓
+Answer Questions
+      ↓
+Warnings / Violation Monitoring
+      ↓
+Submit Exam
+      ↓
+Result
+      ↓
+Answer Review
+      ↓
+Exam History
+```
+
+---
+
+# Admin Workflow
+
+```text
+Admin Login
+      ↓
+Admin Dashboard
+      ↓
+Manage Users
+      ↓
+Manage Exams
+      ↓
+Manage Questions
+      ↓
+AI Reports
+      ↓
+Exam-wise PDF Reports
+      ↓
+Student Performance
+      ↓
+Exam-wise Leaderboard / Topper
+      ↓
+Advanced Analytics
+      ↓
+Attempt Details
+      ↓
+AI Event Timeline / Replay
+```
+
+---
+
+# Installation
+
+## 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Boddusai/AI-Exam-Proctoring-System.git
@@ -294,7 +804,7 @@ cd AI-Exam-Proctoring-System
 
 ---
 
-## Backend Setup
+# Backend Setup
 
 Move into the backend directory:
 
@@ -302,25 +812,33 @@ Move into the backend directory:
 cd backend
 ```
 
-Create a Python virtual environment:
+Python 3.12 is recommended for compatibility with the AI dependencies used by this project.
+
+Create a virtual environment:
 
 ```bash
-python -m venv venv
+python -m venv venv312
 ```
 
 Activate it on Windows:
 
 ```bash
-venv\Scripts\activate
+venv312\Scripts\activate
 ```
 
-Install backend dependencies:
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Create a `.env` file based on:
+Create:
+
+```text
+backend/.env
+```
+
+using:
 
 ```text
 backend/.env.example
@@ -337,19 +855,19 @@ CORS_ORIGINS=http://localhost:5173
 ENABLE_PHONE_DETECTION=false
 ```
 
-Start the FastAPI development server:
+Start the backend:
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-Backend URL:
+Backend:
 
 ```text
 http://127.0.0.1:8000
 ```
 
-Swagger API documentation:
+Swagger:
 
 ```text
 http://127.0.0.1:8000/docs
@@ -357,385 +875,55 @@ http://127.0.0.1:8000/docs
 
 ---
 
-## Frontend Setup
+# Frontend Setup
 
-Open another terminal and move into the frontend directory:
+Open another terminal:
 
 ```bash
 cd frontend
 ```
 
-Install frontend dependencies:
+Install dependencies:
 
 ```bash
 npm install
 ```
 
-Create a `.env` file:
+Create:
+
+```text
+frontend/.env
+```
+
+Example:
 
 ```env
 VITE_API_URL=http://127.0.0.1:8000
 ```
 
-Start the React development server:
+Start the frontend:
 
 ```bash
 npm run dev
 ```
 
-Frontend URL:
+Frontend:
 
 ```text
 http://localhost:5173
 ```
 
----
+Production build:
 
-## Authentication and Authorization
-
-The application uses **JWT-based authentication** with role-based authorization.
-
-Supported roles are:
-
-```text
-student
-admin
-```
-
-### Student Registration
-
-Public registration automatically creates a student account.
-
-Users cannot register themselves as administrators through the public registration page.
-
-### Admin Creation
-
-An existing administrator can securely create another administrator account through the **User Management** page.
-
-This prevents unauthorized users from assigning themselves the admin role.
-
----
-
-## Student Workflow
-
-```text
-Register / Login
-      ↓
-Student Dashboard
-      ↓
-Choose Exam
-      ↓
-Start Exam Attempt
-      ↓
-Camera Permission
-      ↓
-AI Proctor Monitoring
-      ↓
-Answer Questions
-      ↓
-Submit Exam
-      ↓
-Result
-      ↓
-Exam History
+```bash
+npm run build
 ```
 
 ---
 
-## Admin Workflow
+# Environment Variables
 
-```text
-Admin Login
-      ↓
-Admin Dashboard
-      ↓
-Manage Users
-Manage Exams
-Manage Questions
-      ↓
-AI Reports
-      ↓
-Student Performance
-      ↓
-Advanced Analytics
-      ↓
-Attempt Details
-      ↓
-AI Event Timeline
-```
-
----
-
-## Main Student Modules
-
-- Student Dashboard
-- Take Exam
-- AI Proctor Monitoring
-- Exam Result
-- Exam History
-
----
-
-## Main Admin Modules
-
-- Admin Dashboard
-- User Management
-- Exam Management
-- Question Management
-- AI Reports
-- Student Performance
-- Advanced Analytics
-- Attempt Details
-
----
-
-## Exam Management
-
-Administrators can:
-
-- Create exams
-- View exams
-- Edit exams
-- Delete exams
-- Configure exam duration
-- Manage exam subjects
-- Associate questions with exams
-
----
-
-## Question Management
-
-Administrators can:
-
-- Select an exam
-- Create questions
-- Add four answer choices
-- Define the correct answer
-- Edit existing questions
-- Delete questions
-
-Correct answers are not exposed through student-facing question APIs.
-
----
-
-## AI Event Monitoring
-
-Suspicious activities detected during an examination are stored as AI events.
-
-Examples include:
-
-- Multiple Faces Detected
-- Looking Left
-- Looking Right
-- Looking Down
-- Looking Away
-
-Each suspicious event contributes points to the student's current suspicious activity score.
-
-The accumulated points are used for:
-
-- Risk analysis
-- Suspicious activity summaries
-- Attempt analytics
-- Event timelines
-- Administrator monitoring
-
----
-
-## AI Event Persistence
-
-Detected suspicious activities are associated with the corresponding exam attempt and stored in PostgreSQL.
-
-Each stored event can include information such as:
-
-```text
-Attempt ID
-Event Name
-Suspicious Points
-Timestamp
-```
-
-This allows administrators to review the AI activity of individual exam attempts after the examination has been submitted.
-
----
-
-## Risk Analysis
-
-AI events contribute suspicious points.
-
-The analytics system uses accumulated suspicious points to classify examination behaviour into risk levels such as:
-
-```text
-Low
-Medium
-High
-```
-
-Risk information is displayed across:
-
-- AI Reports
-- Advanced Analytics
-- Attempt Details
-- Administrative dashboards
-
----
-
-## Attempt Details
-
-Administrators can inspect an individual examination attempt and view:
-
-- Student information
-- Exam information
-- Exam score
-- Total AI events
-- Suspicious points
-- Risk level
-- High-risk events
-- Medium-risk events
-- Low-risk events
-- Average event points
-- Most common suspicious event
-- Suspicious activity timeline
-- Complete AI event history
-
----
-
-## Student Performance Analytics
-
-The Student Performance dashboard provides:
-
-- Total students
-- Total attempts
-- Average score
-- Highest score
-- Student-wise average performance
-- Pass/fail analysis
-- Student rankings
-- Performance details
-- Leaderboard
-
----
-
-## Advanced Analytics
-
-The Advanced Analytics module provides:
-
-- Total attempts
-- High-risk attempts
-- Medium-risk attempts
-- Low-risk attempts
-- Average suspicious points
-- Risk distribution
-- Exam-wise suspicious points
-- Student-wise suspicious points
-- Suspicious activity trends
-- Top suspicious students
-- Search and filtering
-- Date filtering
-- Pagination
-- CSV export
-- PDF export
-
----
-
-## Reports
-
-Administrators can generate and access:
-
-- AI event reports
-- Exam reports
-- Student performance reports
-- Suspicious activity analytics
-- Attempt-level event timelines
-- CSV exports
-- PDF reports
-
----
-
-## Real-Time Monitoring
-
-The application uses WebSockets for real-time communication between the backend and frontend.
-
-For local development:
-
-```text
-ws://127.0.0.1:8000
-```
-
-For HTTPS production deployments, the frontend automatically converts the backend URL to:
-
-```text
-wss://
-```
-
----
-
-## Browser Camera Processing
-
-The camera is accessed directly through the student's browser using:
-
-```javascript
-navigator.mediaDevices.getUserMedia()
-```
-
-The frontend periodically captures a compressed camera frame and sends it to:
-
-```text
-POST /proctor/analyze-frame
-```
-
-The backend converts the uploaded JPEG image into an OpenCV frame and runs the AI detection pipeline.
-
-This makes camera-based proctoring compatible with cloud deployment because the Render server does not need direct access to the student's physical webcam.
-
----
-
-## Render Free Tier Optimization
-
-The deployed backend runs on Render's free instance.
-
-To reduce memory and CPU usage:
-
-- Camera frames are resized before upload
-- Frames are analyzed periodically instead of processing full video frame rate
-- Heavy AI modules are lazy-loaded
-- YOLO phone detection is disabled by default
-- MediaPipe-based face, eye, and head monitoring remains enabled
-
-This allows the core AI proctoring workflow to run within the limitations of the free deployment environment.
-
----
-
-## Security
-
-Sensitive configuration files are excluded from GitHub using `.gitignore`.
-
-The following files and directories are not committed:
-
-```text
-backend/.env
-frontend/.env
-backend/venv/
-backend/venv312/
-frontend/node_modules/
-frontend/dist/
-frontend/.vercel/
-```
-
-Only safe example configuration files are included:
-
-```text
-backend/.env.example
-frontend/.env.example
-```
-
-Database credentials and JWT secrets are stored using environment variables.
-
----
-
-## Environment Variables
-
-### Backend
+## Backend
 
 ```env
 DATABASE_URL=your_postgresql_database_url
@@ -746,47 +934,96 @@ CORS_ORIGINS=http://localhost:5173
 ENABLE_PHONE_DETECTION=false
 ```
 
-### Frontend
+## Frontend
 
 ```env
 VITE_API_URL=http://127.0.0.1:8000
 ```
 
-For production, `VITE_API_URL` points to the deployed Render backend.
+In production, `VITE_API_URL` points to the Render backend.
 
 ---
 
-## Database
+# Security
 
-The project uses PostgreSQL hosted on Neon.
+Sensitive files are excluded using `.gitignore`.
 
-Major database entities include:
+Examples:
 
-- Users
-- Exams
-- Questions
-- Exam Attempts
-- Student Answers
-- AI Events
+```text
+backend/.env
+frontend/.env
+
+backend/venv/
+backend/venv312/
+
+frontend/node_modules/
+frontend/dist/
+frontend/.vercel/
+
+__pycache__/
+*.pyc
+```
+
+Only safe example configuration files should be committed:
+
+```text
+backend/.env.example
+frontend/.env.example
+```
+
+Database credentials and JWT secrets must never be committed to GitHub.
 
 ---
 
-## Production Verification
+# Render Free Tier Optimization
 
-The deployed application has been tested successfully for:
+The backend currently runs on a limited-memory Render deployment.
+
+Several optimizations are used:
+
+- Browser frames are compressed before upload
+- AI processing occurs periodically instead of at full video frame rate
+- Heavy computer-vision modules are lazy-loaded
+- YOLO phone detection is disabled by default
+- MediaPipe face, eye, and head detection remains enabled
+- The cloud server analyzes browser-uploaded frames rather than accessing a webcam directly
+
+---
+
+# Production Verification
+
+The production application has been tested successfully for:
+
+## Authentication
 
 - Student registration
 - Student login
 - Admin login
+- JWT authentication
 - Role-based routing
-- Secure admin creation
+- Secure administrator creation
+
+## Administration
+
 - User management
 - Exam management
 - Question management
+
+## Student Examination
+
 - Exam selection
-- Exam submission
-- Result display
-- Student history
+- Exam attempt creation
+- Timer
+- Question navigation
+- Answer submission
+- Unanswered questions
+- Correct score calculation
+- Result review
+- Exam history
+
+## AI Proctoring
+
 - Browser camera access
 - Camera frame upload
 - Face detection
@@ -794,72 +1031,198 @@ The deployed application has been tested successfully for:
 - Eye/look-away detection
 - Head pose detection
 - Suspicious score calculation
+- Tab-switch detection
+- Three-tab auto termination
+- Warning thresholds
+- Automatic submission
+- Score reset for new attempts
 - AI event persistence
-- Correct attempt-event association
-- Neon PostgreSQL integration
+- Correct attempt/event association
+
+## Administration Analytics
+
 - AI Reports
+- Exam-wise reports
+- Individual PDF downloads
 - Student Performance
+- Exam-wise leaderboard
+- Topper
 - Advanced Analytics
 - Attempt Details
-- PDF report generation
+- Risk-level consistency
 - CSV export
-- Vercel frontend deployment
-- Render backend deployment
+- PDF export
+
+## Deployment
+
+- Neon PostgreSQL
+- Render backend
+- Vercel frontend
+- GitHub repository
 
 ---
 
-## Current Project Status
+# System Architecture
 
-The core **AI Exam Proctoring System is complete and deployed**.
+The AI Exam Proctoring System follows a client-server architecture with separate frontend, backend, database, and AI-processing layers.
+
+```text
+                    ┌──────────────────────┐
+                    │      Student         │
+                    │   React Frontend     │
+                    └──────────┬───────────┘
+                               │
+                               │ HTTPS / REST API
+                               │
+                    ┌──────────▼───────────┐
+                    │   FastAPI Backend    │
+                    │ Authentication       │
+                    │ Exam Management      │
+                    │ Proctoring APIs      │
+                    │ Reports / Rankings   │
+                    └───────┬───────┬──────┘
+                            │       │
+                            │       │
+                  ┌─────────▼───┐   │
+                  │ PostgreSQL  │   │
+                  │ Neon DB     │   │
+                  └─────────────┘   │
+                                    │
+                         ┌──────────▼──────────┐
+                         │ AI Proctoring Layer │
+                         │ OpenCV              │
+                         │ MediaPipe           │
+                         │ YOLOv8              │
+                         └──────────┬──────────┘
+                                    │
+                                    │ AI Events
+                                    │ Suspicious Score
+                                    ▼
+                         ┌─────────────────────┐
+                         │ Admin Analytics     │
+                         │ AI Reports          │
+                         │ Attempt Details     │
+                         │ Leaderboard         │
+                         │ PDF Reports         │
+                         └─────────────────────┘
+
+
+# Screenshots
+
+## Student Login
+
+![Student Login](screenshots/01-login.png)
+
+---
+
+## Student Dashboard
+
+![Student Dashboard](screenshots/02-student-dashboard.png)
+
+---
+
+## Online Examination with AI Proctoring
+
+![Take Exam](screenshots/03-take-exam.png)
+
+---
+
+## Suspicious Activity Warning
+
+![Proctor Warning](screenshots/04-proctor-warning.png)
+
+---
+
+## Examination Result
+
+![Exam Result](screenshots/05-exam-result.png)
+
+---
+
+## Admin Dashboard
+
+![Admin Dashboard](screenshots/06-admin-dashboard.png)
+
+---
+
+## Exam-Wise Student Reports
+
+![AI Reports](screenshots/07-ai-reports.png)
+
+---
+
+## Exam-Wise Leaderboard and Topper
+
+![Leaderboard](screenshots/08-leaderboard.png)
+
+---
+
+## Advanced Analytics
+
+![Advanced Analytics](screenshots/09-advanced-analytics.png)
+
+---
+
+## Individual Attempt Details
+
+![Attempt Details](screenshots/10-attempt-details.png)
+
+# Current Project Status
+
+The core **AI Exam Proctoring System is complete, deployed, and production-tested**.
 
 ### Frontend
 
 https://ai-exam-proctoring-system-ruddy.vercel.app
 
-### Backend API
+### Backend
 
 https://ai-exam-proctoring-backend.onrender.com
 
-### Swagger Documentation
+### Swagger
 
 https://ai-exam-proctoring-backend.onrender.com/docs
 
-### GitHub Repository
+### GitHub
 
 https://github.com/Boddusai/AI-Exam-Proctoring-System
 
 ---
 
-## Known Deployment Limitation
+# Known Deployment Limitation
 
-YOLO-based phone detection is currently disabled on the Render Free deployment because of its limited memory.
+YOLO-based phone detection is currently disabled on the Render Free deployment because of memory limitations.
 
 All core MediaPipe-based proctoring features remain available in production.
 
-Phone detection can be enabled when deploying the backend on a higher-memory server.
+Phone detection can be enabled when the backend is deployed on an environment with additional memory.
 
 ---
 
-## Future Improvements
+# Future Improvements
 
-Possible future enhancements include:
+Potential future enhancements include:
 
-- Higher-memory cloud deployment for YOLO phone detection
+- Higher-memory deployment for YOLO phone detection
 - Face identity verification
+- Student identity matching before examination
 - Screen recording
 - Voice activity detection
-- Advanced cheating prediction models
+- Advanced cheating-prediction models
+- Evidence image/video storage
 - Email notifications
-- Cloud storage for examination evidence
 - More advanced administrator analytics
-- Improved frontend code splitting
-- Performance optimization
-- Automated testing
+- Multi-user proctoring architecture improvements
+- Automated backend tests
+- Automated frontend tests
 - CI/CD improvements
+- Frontend code splitting
+- Performance optimization
+- Improved production scalability
 
 ---
 
-## Author
+# Author
 
 **Boddu Sai Pavan**
 
@@ -869,6 +1232,6 @@ https://github.com/Boddusai
 
 ---
 
-## License
+# License
 
-This project was developed for educational, learning, and portfolio purposes.
+This project was developed for **educational, learning, internship, demonstration, and portfolio purposes**.
