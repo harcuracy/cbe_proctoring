@@ -1066,7 +1066,6 @@ The production application has been tested successfully for:
 
 The AI Exam Proctoring System follows a client-server architecture with separate frontend, backend, database, and AI-processing layers.
 
-```text
                     ┌──────────────────────┐
                     │      Student         │
                     │   React Frontend     │
@@ -1105,7 +1104,6 @@ The AI Exam Proctoring System follows a client-server architecture with separate
                          │ Leaderboard         │
                          │ PDF Reports         │
                          └─────────────────────┘
-
 
 # Screenshots
 
