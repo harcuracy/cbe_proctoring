@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import {
   Container,
@@ -16,6 +20,7 @@ import {
   TableBody,
   Chip,
   TablePagination,
+  CircularProgress,
 } from "@mui/material";
 
 import {
@@ -42,90 +47,299 @@ import {
 
 import {
   getRankings,
+  getRankingExams,
+  getExamRankings,
 } from "../../services/rankingService";
 
 
 function StudentPerformance() {
 
-  const [performance, setPerformance] = useState([]);
+  // ==========================================
+  // PERFORMANCE DATA
+  // ==========================================
 
-  const [summary, setSummary] = useState({
+  const [
+    performance,
+    setPerformance,
+  ] = useState([]);
+
+
+  const [
+    summary,
+    setSummary,
+  ] = useState({
+
     total_students: 0,
+
     total_attempts: 0,
+
     average_score: 0,
+
     highest_score: 0,
   });
 
-  const [search, setSearch] = useState("");
 
-  const [resultFilter, setResultFilter] =
-    useState("All");
+  // ==========================================
+  // SEARCH / FILTER
+  // ==========================================
 
-  const [rankings, setRankings] = useState([]);
+  const [
+    search,
+    setSearch,
+  ] = useState("");
 
-  // Pagination
-  const [page, setPage] = useState(0);
 
-  const [rowsPerPage, setRowsPerPage] =
-    useState(10);
+  const [
+    resultFilter,
+    setResultFilter,
+  ] = useState("All");
 
 
   // ==========================================
-  // LOAD DATA
+  // OVERALL RANKINGS
   // ==========================================
 
-  const loadPerformance = async () => {
-
-    try {
-
-      const data =
-        await getStudentPerformance();
-
-      setPerformance(data);
-
-    } catch (error) {
-
-      console.error(error);
-
-    }
-
-  };
+  const [
+    rankings,
+    setRankings,
+  ] = useState([]);
 
 
-  const loadSummary = async () => {
+  // ==========================================
+  // EXAM-WISE LEADERBOARD
+  // ==========================================
 
-    try {
-
-      const data =
-        await getPerformanceSummary();
-
-      setSummary(data);
-
-    } catch (error) {
-
-      console.error(error);
-
-    }
-
-  };
+  const [
+    rankingExams,
+    setRankingExams,
+  ] = useState([]);
 
 
-  const loadRankings = async () => {
+  const [
+    selectedRankingExam,
+    setSelectedRankingExam,
+  ] = useState("");
 
-    try {
 
-      const data = await getRankings();
+  const [
+    examRankingData,
+    setExamRankingData,
+  ] = useState(null);
 
-      setRankings(data);
 
-    } catch (error) {
+  const [
+    examRankingLoading,
+    setExamRankingLoading,
+  ] = useState(false);
 
-      console.error(error);
 
-    }
+  // ==========================================
+  // PAGINATION
+  // ==========================================
 
-  };
+  const [
+    page,
+    setPage,
+  ] = useState(0);
 
+
+  const [
+    rowsPerPage,
+    setRowsPerPage,
+  ] = useState(10);
+
+
+  // ==========================================
+  // LOAD STUDENT PERFORMANCE
+  // ==========================================
+
+  const loadPerformance =
+    async () => {
+
+      try {
+
+        const data =
+          await getStudentPerformance();
+
+
+        setPerformance(
+          data || []
+        );
+
+
+      } catch (error) {
+
+        console.error(
+          "Failed to load student performance:",
+          error
+        );
+      }
+    };
+
+
+  // ==========================================
+  // LOAD SUMMARY
+  // ==========================================
+
+  const loadSummary =
+    async () => {
+
+      try {
+
+        const data =
+          await getPerformanceSummary();
+
+
+        setSummary(
+          data || {
+
+            total_students: 0,
+
+            total_attempts: 0,
+
+            average_score: 0,
+
+            highest_score: 0,
+          }
+        );
+
+
+      } catch (error) {
+
+        console.error(
+          "Failed to load performance summary:",
+          error
+        );
+      }
+    };
+
+
+  // ==========================================
+  // LOAD OVERALL RANKINGS
+  // ==========================================
+
+  const loadRankings =
+    async () => {
+
+      try {
+
+        const data =
+          await getRankings();
+
+
+        setRankings(
+          data || []
+        );
+
+
+      } catch (error) {
+
+        console.error(
+          "Failed to load rankings:",
+          error
+        );
+      }
+    };
+
+
+  // ==========================================
+  // LOAD EXAMS FOR RANKING
+  // ==========================================
+
+  const loadRankingExams =
+    async () => {
+
+      try {
+
+        const data =
+          await getRankingExams();
+
+
+        setRankingExams(
+          data || []
+        );
+
+
+      } catch (error) {
+
+        console.error(
+          "Failed to load ranking exams:",
+          error
+        );
+      }
+    };
+
+
+  // ==========================================
+  // SELECT EXAM FOR LEADERBOARD
+  // ==========================================
+
+  const handleRankingExamChange =
+    async (event) => {
+
+      const examId =
+        event.target.value;
+
+
+      setSelectedRankingExam(
+        examId
+      );
+
+
+      setExamRankingData(
+        null
+      );
+
+
+      if (!examId) {
+
+        return;
+      }
+
+
+      try {
+
+        setExamRankingLoading(
+          true
+        );
+
+
+        const data =
+          await getExamRankings(
+            examId
+          );
+
+
+        setExamRankingData(
+          data
+        );
+
+
+      } catch (error) {
+
+        console.error(
+          "Failed to load exam rankings:",
+          error
+        );
+
+
+        alert(
+          "Failed to load exam-wise leaderboard."
+        );
+
+
+      } finally {
+
+        setExamRankingLoading(
+          false
+        );
+      }
+    };
+
+
+  // ==========================================
+  // INITIAL LOAD
+  // ==========================================
 
   useEffect(() => {
 
@@ -135,140 +349,197 @@ function StudentPerformance() {
 
     loadRankings();
 
+    loadRankingExams();
+
   }, []);
 
 
   // ==========================================
-  // FILTER
+  // FILTER PERFORMANCE
   // ==========================================
 
   const filteredPerformance =
-    useMemo(() => {
+    useMemo(
+      () => {
 
-      return performance.filter((item) => {
+        return performance.filter(
+          (item) => {
 
-        const studentName =
-          item.student_name || "";
+            const studentName =
+              item.student_name ||
+              "";
 
-        const examTitle =
-          item.exam_title || "";
 
-        const matchesSearch =
-          studentName
-            .toLowerCase()
-            .includes(
-              search.toLowerCase()
-            ) ||
-          examTitle
-            .toLowerCase()
-            .includes(
-              search.toLowerCase()
+            const examTitle =
+              item.exam_title ||
+              "";
+
+
+            const matchesSearch =
+              studentName
+                .toLowerCase()
+                .includes(
+                  search
+                    .toLowerCase()
+                )
+              ||
+              examTitle
+                .toLowerCase()
+                .includes(
+                  search
+                    .toLowerCase()
+                );
+
+
+            const matchesResult =
+              resultFilter ===
+                "All"
+              ||
+              item.status ===
+                resultFilter;
+
+
+            return (
+              matchesSearch &&
+              matchesResult
             );
-
-        const matchesResult =
-          resultFilter === "All" ||
-          item.status === resultFilter;
-
-        return (
-          matchesSearch &&
-          matchesResult
+          }
         );
 
-      });
+      },
+      [
+        performance,
+        search,
+        resultFilter,
+      ]
+    );
 
-    }, [
-      performance,
-      search,
-      resultFilter,
-    ]);
 
+  // ==========================================
+  // RESET PAGE WHEN FILTER CHANGES
+  // ==========================================
 
-  // Reset pagination when filter changes
   useEffect(() => {
 
     setPage(0);
 
-  }, [search, resultFilter]);
+  }, [
+    search,
+    resultFilter,
+  ]);
 
 
   // ==========================================
-  // STUDENT CHART DATA
-  // Aggregate scores by student
+  // AVERAGE SCORE BY STUDENT
   // ==========================================
 
-  const studentScoreData = useMemo(() => {
+  const studentScoreData =
+    useMemo(
+      () => {
 
-    const grouped = {};
-
-    filteredPerformance.forEach((item) => {
-
-      const name =
-        item.student_name || "Unknown";
-
-      if (!grouped[name]) {
-
-        grouped[name] = {
-          total: 0,
-          attempts: 0,
-        };
-
-      }
-
-      grouped[name].total +=
-        Number(item.score || 0);
-
-      grouped[name].attempts += 1;
-
-    });
+        const grouped =
+          {};
 
 
-    return Object.entries(grouped).map(
-      ([name, data]) => ({
+        filteredPerformance.forEach(
+          (item) => {
 
-        name,
+            const name =
+              item.student_name ||
+              "Unknown";
 
-        averageScore: Number(
+
+            if (!grouped[name]) {
+
+              grouped[name] = {
+
+                total: 0,
+
+                attempts: 0,
+              };
+            }
+
+
+            grouped[name].total +=
+              Number(
+                item.score ||
+                0
+              );
+
+
+            grouped[name].attempts +=
+              1;
+          }
+        );
+
+
+        return Object.entries(
+          grouped
+        ).map(
           (
-            data.total /
-            data.attempts
-          ).toFixed(2)
-        ),
+            [
+              name,
+              data,
+            ]
+          ) => ({
 
-      })
+            name,
+
+            averageScore:
+              Number(
+                (
+                  data.total /
+                  data.attempts
+                ).toFixed(2)
+              ),
+          })
+        );
+
+      },
+      [
+        filteredPerformance,
+      ]
     );
 
-  }, [filteredPerformance]);
-
 
   // ==========================================
-  // PASS / FAIL DATA
+  // PASS / FAIL CHART DATA
   // ==========================================
 
   const resultData = [
 
     {
-      name: "Pass",
+
+      name:
+        "Pass",
+
       value:
         filteredPerformance.filter(
           (item) =>
-            item.status === "Pass"
+            item.status ===
+            "Pass"
         ).length,
     },
 
     {
-      name: "Fail",
+
+      name:
+        "Fail",
+
       value:
         filteredPerformance.filter(
           (item) =>
-            item.status === "Fail"
+            item.status ===
+            "Fail"
         ).length,
     },
-
   ];
 
 
   const COLORS = [
+
     "#2e7d32",
+
     "#d32f2f",
   ];
 
@@ -277,34 +548,35 @@ function StudentPerformance() {
   // PAGINATION
   // ==========================================
 
-  const handleChangePage = (
-    event,
-    newPage
-  ) => {
+  const handleChangePage =
+    (
+      event,
+      newPage
+    ) => {
 
-    setPage(newPage);
+      setPage(
+        newPage
+      );
+    };
 
-  };
+
+  const handleRowsPerPageChange =
+    (event) => {
+
+      setRowsPerPage(
+        parseInt(
+          event.target.value,
+          10
+        )
+      );
 
 
-  const handleRowsPerPageChange = (
-    event
-  ) => {
-
-    setRowsPerPage(
-      parseInt(
-        event.target.value,
-        10
-      )
-    );
-
-    setPage(0);
-
-  };
+      setPage(0);
+    };
 
 
   // ==========================================
-  // UI
+  // PAGE
   // ==========================================
 
   return (
@@ -312,49 +584,68 @@ function StudentPerformance() {
     <Container
       maxWidth="xl"
       sx={{
+
         mt: 4,
+
         mb: 6,
       }}
     >
 
-      {/* ================= HEADER ================= */}
+
+      {/* =====================================
+          HEADER
+      ===================================== */}
 
       <Typography
         variant="h4"
         fontWeight="bold"
-        sx={{ mb: 3 }}
+        sx={{
+          mb: 3,
+        }}
       >
         Student Performance Analytics
       </Typography>
 
 
-      {/* ================= SEARCH ================= */}
+      {/* =====================================
+          SEARCH
+      ===================================== */}
 
       <Card
         elevation={2}
-        sx={{ mb: 4 }}
+        sx={{
+          mb: 4,
+        }}
       >
 
         <CardContent>
 
           <Box
             sx={{
-              display: "flex",
+
+              display:
+                "flex",
+
               gap: 2,
-              flexWrap: "wrap",
+
+              flexWrap:
+                "wrap",
             }}
           >
 
             <TextField
               label="Search Student or Exam"
               value={search}
-              onChange={(e) =>
-                setSearch(
-                  e.target.value
-                )
+              onChange={
+                (event) =>
+                  setSearch(
+                    event.target.value
+                  )
               }
               sx={{
+
                 flex: 1,
+
                 minWidth: 280,
               }}
             />
@@ -363,26 +654,37 @@ function StudentPerformance() {
             <TextField
               select
               label="Result"
-              value={resultFilter}
-              onChange={(e) =>
-                setResultFilter(
-                  e.target.value
-                )
+              value={
+                resultFilter
+              }
+              onChange={
+                (event) =>
+                  setResultFilter(
+                    event.target.value
+                  )
               }
               sx={{
                 minWidth: 180,
               }}
             >
 
-              <MenuItem value="All">
+              <MenuItem
+                value="All"
+              >
                 All Results
               </MenuItem>
 
-              <MenuItem value="Pass">
+
+              <MenuItem
+                value="Pass"
+              >
                 Pass
               </MenuItem>
 
-              <MenuItem value="Fail">
+
+              <MenuItem
+                value="Fail"
+              >
                 Fail
               </MenuItem>
 
@@ -395,25 +697,38 @@ function StudentPerformance() {
       </Card>
 
 
-      {/* ================= SUMMARY ================= */}
+      {/* =====================================
+          SUMMARY
+      ===================================== */}
 
       <Grid
         container
         spacing={3}
-        sx={{ mb: 4 }}
+        sx={{
+          mb: 4,
+        }}
       >
+
+
+        {/* TOTAL STUDENTS */}
 
         <Grid
           size={{
+
             xs: 12,
+
             sm: 6,
+
             md: 3,
           }}
         >
 
           <Card
             elevation={4}
-            sx={{ height: "100%" }}
+            sx={{
+              height:
+                "100%",
+            }}
           >
 
             <CardContent>
@@ -425,13 +740,19 @@ function StudentPerformance() {
                 Total Students
               </Typography>
 
+
               <Typography
                 variant="h3"
                 color="primary"
                 fontWeight="bold"
-                sx={{ mt: 1 }}
+                sx={{
+                  mt: 1,
+                }}
               >
-                {summary.total_students}
+                {
+                  summary
+                    .total_students
+                }
               </Typography>
 
             </CardContent>
@@ -441,17 +762,25 @@ function StudentPerformance() {
         </Grid>
 
 
+        {/* TOTAL ATTEMPTS */}
+
         <Grid
           size={{
+
             xs: 12,
+
             sm: 6,
+
             md: 3,
           }}
         >
 
           <Card
             elevation={4}
-            sx={{ height: "100%" }}
+            sx={{
+              height:
+                "100%",
+            }}
           >
 
             <CardContent>
@@ -463,13 +792,19 @@ function StudentPerformance() {
                 Total Attempts
               </Typography>
 
+
               <Typography
                 variant="h3"
                 color="secondary"
                 fontWeight="bold"
-                sx={{ mt: 1 }}
+                sx={{
+                  mt: 1,
+                }}
               >
-                {summary.total_attempts}
+                {
+                  summary
+                    .total_attempts
+                }
               </Typography>
 
             </CardContent>
@@ -479,17 +814,25 @@ function StudentPerformance() {
         </Grid>
 
 
+        {/* AVERAGE SCORE */}
+
         <Grid
           size={{
+
             xs: 12,
+
             sm: 6,
+
             md: 3,
           }}
         >
 
           <Card
             elevation={4}
-            sx={{ height: "100%" }}
+            sx={{
+              height:
+                "100%",
+            }}
           >
 
             <CardContent>
@@ -501,13 +844,19 @@ function StudentPerformance() {
                 Average Score
               </Typography>
 
+
               <Typography
                 variant="h3"
                 color="success.main"
                 fontWeight="bold"
-                sx={{ mt: 1 }}
+                sx={{
+                  mt: 1,
+                }}
               >
-                {summary.average_score}
+                {
+                  summary
+                    .average_score
+                }
               </Typography>
 
             </CardContent>
@@ -517,17 +866,25 @@ function StudentPerformance() {
         </Grid>
 
 
+        {/* HIGHEST SCORE */}
+
         <Grid
           size={{
+
             xs: 12,
+
             sm: 6,
+
             md: 3,
           }}
         >
 
           <Card
             elevation={4}
-            sx={{ height: "100%" }}
+            sx={{
+              height:
+                "100%",
+            }}
           >
 
             <CardContent>
@@ -539,13 +896,19 @@ function StudentPerformance() {
                 Highest Score
               </Typography>
 
+
               <Typography
                 variant="h3"
                 color="error"
                 fontWeight="bold"
-                sx={{ mt: 1 }}
+                sx={{
+                  mt: 1,
+                }}
               >
-                {summary.highest_score}
+                {
+                  summary
+                    .highest_score
+                }
               </Typography>
 
             </CardContent>
@@ -557,33 +920,47 @@ function StudentPerformance() {
       </Grid>
 
 
-      {/* ================= CHARTS ================= */}
+      {/* =====================================
+          CHARTS
+      ===================================== */}
 
       <Grid
         container
         spacing={3}
-        sx={{ mb: 4 }}
+        sx={{
+          mb: 4,
+        }}
       >
 
-        {/* SCORE CHART */}
+
+        {/* =================================
+            SCORE CHART
+        ================================= */}
 
         <Grid
           size={{
+
             xs: 12,
+
             md: 7,
           }}
         >
 
           <Card
             elevation={3}
-            sx={{ height: "100%" }}
+            sx={{
+              height:
+                "100%",
+            }}
           >
 
             <CardContent>
 
               <Typography
                 variant="h5"
-                sx={{ mb: 2 }}
+                sx={{
+                  mb: 2,
+                }}
               >
                 Average Score by Student
               </Typography>
@@ -591,8 +968,12 @@ function StudentPerformance() {
 
               <Box
                 sx={{
-                  width: "100%",
-                  height: 350,
+
+                  width:
+                    "100%",
+
+                  height:
+                    350,
                 }}
               >
 
@@ -606,16 +987,22 @@ function StudentPerformance() {
                       studentScoreData
                     }
                     margin={{
+
                       top: 10,
+
                       right: 20,
+
                       left: 0,
+
                       bottom: 40,
                     }}
                   >
 
                     <CartesianGrid
-                      strokeDasharray="3 3"
+                      strokeDasharray=
+                        "3 3"
                     />
+
 
                     <XAxis
                       dataKey="name"
@@ -624,14 +1011,19 @@ function StudentPerformance() {
                       height={70}
                     />
 
+
                     <YAxis />
+
 
                     <Tooltip />
 
+
                     <Bar
-                      dataKey="averageScore"
+                      dataKey=
+                        "averageScore"
                       fill="#1976d2"
-                      name="Average Score"
+                      name=
+                        "Average Score"
                     />
 
                   </BarChart>
@@ -647,25 +1039,34 @@ function StudentPerformance() {
         </Grid>
 
 
-        {/* PASS FAIL */}
+        {/* =================================
+            PASS / FAIL CHART
+        ================================= */}
 
         <Grid
           size={{
+
             xs: 12,
+
             md: 5,
           }}
         >
 
           <Card
             elevation={3}
-            sx={{ height: "100%" }}
+            sx={{
+              height:
+                "100%",
+            }}
           >
 
             <CardContent>
 
               <Typography
                 variant="h5"
-                sx={{ mb: 2 }}
+                sx={{
+                  mb: 2,
+                }}
               >
                 Pass vs Fail
               </Typography>
@@ -673,8 +1074,12 @@ function StudentPerformance() {
 
               <Box
                 sx={{
-                  width: "100%",
-                  height: 350,
+
+                  width:
+                    "100%",
+
+                  height:
+                    350,
                 }}
               >
 
@@ -693,35 +1098,46 @@ function StudentPerformance() {
                       nameKey="name"
                       cx="50%"
                       cy="45%"
-                      outerRadius={100}
-                      innerRadius={45}
+                      outerRadius={
+                        100
+                      }
+                      innerRadius={
+                        45
+                      }
                       label
                     >
 
-                      {resultData.map(
-                        (
-                          entry,
-                          index
-                        ) => (
+                      {
+                        resultData.map(
+                          (
+                            entry,
+                            index
+                          ) => (
 
-                          <Cell
-                            key={index}
-                            fill={
-                              COLORS[
+                            <Cell
+                              key={
                                 index
-                              ]
-                            }
-                          />
+                              }
+                              fill={
+                                COLORS[
+                                  index
+                                ]
+                              }
+                            />
 
+                          )
                         )
-                      )}
+                      }
 
                     </Pie>
 
+
                     <Tooltip />
 
+
                     <Legend
-                      verticalAlign="bottom"
+                      verticalAlign=
+                        "bottom"
                     />
 
                   </PieChart>
@@ -739,38 +1155,56 @@ function StudentPerformance() {
       </Grid>
 
 
-      {/* ================= PERFORMANCE DETAILS ================= */}
+      {/* =====================================
+          PERFORMANCE DETAILS
+      ===================================== */}
 
       <Card
         elevation={3}
-        sx={{ mb: 4 }}
+        sx={{
+          mb: 4,
+        }}
       >
 
         <CardContent>
 
           <Box
             sx={{
-              display: "flex",
+
+              display:
+                "flex",
+
               justifyContent:
                 "space-between",
-              alignItems: "center",
+
+              alignItems:
+                "center",
+
               mb: 2,
+
               gap: 2,
-              flexWrap: "wrap",
+
+              flexWrap:
+                "wrap",
             }}
           >
 
-            <Typography variant="h5">
+            <Typography
+              variant="h5"
+            >
               Student Performance Details
             </Typography>
 
 
             <Typography
-              color="text.secondary"
+              color=
+                "text.secondary"
             >
               Results:{" "}
+
               {
-                filteredPerformance.length
+                filteredPerformance
+                  .length
               }
             </Typography>
 
@@ -779,7 +1213,8 @@ function StudentPerformance() {
 
           <Box
             sx={{
-              overflowX: "auto",
+              overflowX:
+                "auto",
             }}
           >
 
@@ -794,23 +1229,33 @@ function StudentPerformance() {
                 <TableRow>
 
                   <TableCell>
-                    <b>Student</b>
+                    <b>
+                      Student
+                    </b>
                   </TableCell>
 
                   <TableCell>
-                    <b>Exam</b>
+                    <b>
+                      Exam
+                    </b>
                   </TableCell>
 
                   <TableCell>
-                    <b>Score</b>
+                    <b>
+                      Score
+                    </b>
                   </TableCell>
 
                   <TableCell>
-                    <b>Percentage</b>
+                    <b>
+                      Percentage
+                    </b>
                   </TableCell>
 
                   <TableCell>
-                    <b>Result</b>
+                    <b>
+                      Result
+                    </b>
                   </TableCell>
 
                 </TableRow>
@@ -820,88 +1265,114 @@ function StudentPerformance() {
 
               <TableBody>
 
-                {filteredPerformance
-                  .slice(
-                    page *
-                      rowsPerPage,
-                    page *
-                      rowsPerPage +
-                      rowsPerPage
-                  )
-                  .map(
-                    (student) => (
+                {
+                  filteredPerformance
+                    .slice(
+                      page *
+                        rowsPerPage,
 
-                      <TableRow
-                        key={
-                          student.attempt_id
-                        }
-                        hover
-                      >
-
-                        <TableCell>
-                          {
-                            student.student_name
-                          }
-                        </TableCell>
-
-                        <TableCell>
-                          {
-                            student.exam_title
-                          }
-                        </TableCell>
-
-                        <TableCell>
-                          {
-                            student.score
-                          }
-                        </TableCell>
-
-                        <TableCell>
-                          {
-                            student.percentage
-                          }
-                          %
-                        </TableCell>
-
-                        <TableCell>
-
-                          <Chip
-                            label={
-                              student.status
-                            }
-                            color={
-                              student.status ===
-                              "Pass"
-                                ? "success"
-                                : "error"
-                            }
-                            size="small"
-                          />
-
-                        </TableCell>
-
-                      </TableRow>
-
+                      page *
+                        rowsPerPage
+                      +
+                        rowsPerPage
                     )
-                  )}
+                    .map(
+                      (
+                        student
+                      ) => (
+
+                        <TableRow
+                          key={
+                            student
+                              .attempt_id
+                          }
+                          hover
+                        >
+
+                          <TableCell>
+                            {
+                              student
+                                .student_name
+                            }
+                          </TableCell>
 
 
-                {filteredPerformance.length ===
-                  0 && (
+                          <TableCell>
+                            {
+                              student
+                                .exam_title
+                            }
+                          </TableCell>
 
-                  <TableRow>
 
-                    <TableCell
-                      colSpan={5}
-                      align="center"
-                      sx={{ py: 4 }}
-                    >
-                      No performance records found.
-                    </TableCell>
+                          <TableCell>
+                            {
+                              student
+                                .score
+                            }
+                          </TableCell>
 
-                  </TableRow>
 
-                )}
+                          <TableCell>
+                            {
+                              student
+                                .percentage
+                            }
+                            %
+                          </TableCell>
+
+
+                          <TableCell>
+
+                            <Chip
+                              label={
+                                student
+                                  .status
+                              }
+                              color={
+                                student
+                                  .status ===
+                                "Pass"
+                                  ? "success"
+                                  : "error"
+                              }
+                              size=
+                                "small"
+                            />
+
+                          </TableCell>
+
+                        </TableRow>
+
+                      )
+                    )
+                }
+
+
+                {
+                  filteredPerformance
+                    .length ===
+                    0 && (
+
+                    <TableRow>
+
+                      <TableCell
+                        colSpan={
+                          5
+                        }
+                        align=
+                          "center"
+                        sx={{
+                          py: 4,
+                        }}
+                      >
+                        No performance records found.
+                      </TableCell>
+
+                    </TableRow>
+
+                  )
+                }
 
               </TableBody>
 
@@ -913,7 +1384,8 @@ function StudentPerformance() {
           <TablePagination
             component="div"
             count={
-              filteredPerformance.length
+              filteredPerformance
+                .length
             }
             page={page}
             onPageChange={
@@ -938,31 +1410,608 @@ function StudentPerformance() {
       </Card>
 
 
-      {/* ================= LEADERBOARD ================= */}
+      {/* =====================================
+          EXAM-WISE LEADERBOARD
+      ===================================== */}
 
-      <Card elevation={3}>
+      <Card
+        elevation={4}
+        sx={{
+          mb: 4,
+        }}
+      >
+
+        <CardContent>
+
+          <Typography
+            variant="h5"
+            fontWeight="bold"
+            sx={{
+              mb: 1,
+            }}
+          >
+            🏆 Exam-wise Leaderboard & Topper
+          </Typography>
+
+
+          <Typography
+            color=
+              "text.secondary"
+            sx={{
+              mb: 3,
+            }}
+          >
+            Select an exam to view
+            the topper and ranking
+            based on each student's
+            best attempt.
+          </Typography>
+
+
+          {/* EXAM DROPDOWN */}
+
+          <TextField
+            select
+            fullWidth
+            label="Select Exam"
+            value={
+              selectedRankingExam
+            }
+            onChange={
+              handleRankingExamChange
+            }
+            sx={{
+
+              maxWidth: 600,
+
+              mb: 3,
+            }}
+          >
+
+            <MenuItem
+              value=""
+            >
+              Select an Exam
+            </MenuItem>
+
+
+            {
+              rankingExams.map(
+                (exam) => (
+
+                  <MenuItem
+                    key={
+                      exam.exam_id
+                    }
+                    value={
+                      exam.exam_id
+                    }
+                  >
+
+                    {exam.title}
+
+                    {" - "}
+
+                    {exam.subject}
+
+                    {" ("}
+
+                    {
+                      exam.total_students
+                    }
+
+                    {" students)"}
+
+                  </MenuItem>
+
+                )
+              )
+            }
+
+          </TextField>
+
+
+          {/* LOADING */}
+
+          {
+            examRankingLoading && (
+
+              <Box
+                sx={{
+
+                  textAlign:
+                    "center",
+
+                  py: 4,
+                }}
+              >
+
+                <CircularProgress />
+
+              </Box>
+
+            )
+          }
+
+
+          {/* =================================
+              SELECTED EXAM DATA
+          ================================= */}
+
+          {
+            examRankingData &&
+            !examRankingLoading && (
+
+              <>
+
+
+                {/* =============================
+                    TOPPER CARD
+                ============================= */}
+
+                <Box
+                  sx={{
+
+                    p: 3,
+
+                    mb: 3,
+
+                    borderRadius:
+                      2,
+
+                    bgcolor:
+                      "#fff8e1",
+
+                    border:
+                      "1px solid #ffe082",
+                  }}
+                >
+
+                  <Typography
+                    variant="h6"
+                    fontWeight="bold"
+                  >
+
+                    {
+                      examRankingData
+                        .exam
+                        .title
+                    }
+
+                    {" - "}
+
+                    {
+                      examRankingData
+                        .exam
+                        .subject
+                    }
+
+                  </Typography>
+
+
+                  <Typography
+                    color=
+                      "text.secondary"
+                    sx={{
+                      mt: 0.5,
+                    }}
+                  >
+
+                    Ranked Students:{" "}
+
+                    {
+                      examRankingData
+                        .total_ranked_students
+                    }
+
+                  </Typography>
+
+
+                  {
+                    examRankingData
+                      .topper
+                      ? (
+
+                      <>
+
+                        <Typography
+                          variant="h4"
+                          sx={{
+                            mt: 2,
+                          }}
+                          fontWeight=
+                            "bold"
+                        >
+
+                          🥇 Topper:{" "}
+
+                          {
+                            examRankingData
+                              .topper
+                              .student_name
+                          }
+
+                        </Typography>
+
+
+                        <Typography
+                          variant="h6"
+                          sx={{
+                            mt: 1,
+                          }}
+                        >
+
+                          Score:{" "}
+
+                          {
+                            examRankingData
+                              .topper
+                              .score
+                          }
+
+                          {" / "}
+
+                          {
+                            examRankingData
+                              .topper
+                              .max_score
+                          }
+
+                        </Typography>
+
+
+                        <Typography
+                          variant="h6"
+                        >
+
+                          Percentage:{" "}
+
+                          {
+                            examRankingData
+                              .topper
+                              .percentage
+                          }
+
+                          %
+
+                        </Typography>
+
+
+                        <Typography
+                          color=
+                            "text.secondary"
+                          sx={{
+                            mt: 1,
+                          }}
+                        >
+
+                          Best Attempt: #
+
+                          {
+                            examRankingData
+                              .topper
+                              .attempt_id
+                          }
+
+                        </Typography>
+
+                      </>
+
+                    ) : (
+
+                      <Typography
+                        sx={{
+                          mt: 2,
+                        }}
+                      >
+                        No attempts found
+                        for this exam.
+                      </Typography>
+
+                    )
+                  }
+
+                </Box>
+
+
+                {/* =============================
+                    EXAM RANKING TABLE
+                ============================= */}
+
+                <Box
+                  sx={{
+                    overflowX:
+                      "auto",
+                  }}
+                >
+
+                  <Table
+                    sx={{
+                      minWidth:
+                        850,
+                    }}
+                  >
+
+                    <TableHead>
+
+                      <TableRow>
+
+                        <TableCell>
+                          <b>
+                            Rank
+                          </b>
+                        </TableCell>
+
+                        <TableCell>
+                          <b>
+                            Student
+                          </b>
+                        </TableCell>
+
+                        <TableCell>
+                          <b>
+                            Score
+                          </b>
+                        </TableCell>
+
+                        <TableCell>
+                          <b>
+                            Percentage
+                          </b>
+                        </TableCell>
+
+                        <TableCell>
+                          <b>
+                            Attempts
+                          </b>
+                        </TableCell>
+
+                        <TableCell>
+                          <b>
+                            Best Attempt
+                          </b>
+                        </TableCell>
+
+                      </TableRow>
+
+                    </TableHead>
+
+
+                    <TableBody>
+
+                      {
+                        examRankingData
+                          .rankings
+                          .map(
+                            (
+                              student
+                            ) => (
+
+                              <TableRow
+                                key={
+                                  `${student.student_id}-${student.attempt_id}`
+                                }
+                                hover
+                              >
+
+                                {/* RANK */}
+
+                                <TableCell>
+
+                                  {
+                                    student
+                                      .rank ===
+                                    1
+
+                                      ? "🥇"
+
+                                      : student
+                                          .rank ===
+                                        2
+
+                                      ? "🥈"
+
+                                      : student
+                                          .rank ===
+                                        3
+
+                                      ? "🥉"
+
+                                      : student
+                                          .rank
+                                  }
+
+                                </TableCell>
+
+
+                                {/* STUDENT */}
+
+                                <TableCell>
+
+                                  <Typography
+                                    fontWeight={
+                                      student
+                                        .rank ===
+                                      1
+                                        ? "bold"
+                                        : "normal"
+                                    }
+                                  >
+
+                                    {
+                                      student
+                                        .student_name
+                                    }
+
+                                  </Typography>
+
+                                </TableCell>
+
+
+                                {/* SCORE */}
+
+                                <TableCell>
+
+                                  <b>
+
+                                    {
+                                      student
+                                        .score
+                                    }
+
+                                    {" / "}
+
+                                    {
+                                      student
+                                        .max_score
+                                    }
+
+                                  </b>
+
+                                </TableCell>
+
+
+                                {/* PERCENTAGE */}
+
+                                <TableCell>
+
+                                  {
+                                    student
+                                      .percentage
+                                  }
+
+                                  %
+
+                                </TableCell>
+
+
+                                {/* ATTEMPTS */}
+
+                                <TableCell>
+
+                                  {
+                                    student
+                                      .attempts_for_exam
+                                  }
+
+                                </TableCell>
+
+
+                                {/* BEST ATTEMPT */}
+
+                                <TableCell>
+
+                                  #
+
+                                  {
+                                    student
+                                      .attempt_id
+                                  }
+
+                                </TableCell>
+
+                              </TableRow>
+
+                            )
+                          )
+                      }
+
+
+                      {
+                        examRankingData
+                          .rankings
+                          .length ===
+                          0 && (
+
+                          <TableRow>
+
+                            <TableCell
+                              colSpan={
+                                6
+                              }
+                              align=
+                                "center"
+                              sx={{
+                                py: 4,
+                              }}
+                            >
+
+                              No ranking data
+                              found for this
+                              exam.
+
+                            </TableCell>
+
+                          </TableRow>
+
+                        )
+                      }
+
+                    </TableBody>
+
+                  </Table>
+
+                </Box>
+
+              </>
+
+            )
+          }
+
+        </CardContent>
+
+      </Card>
+
+
+      {/* =====================================
+          OVERALL LEADERBOARD
+      ===================================== */}
+
+      <Card
+        elevation={3}
+      >
 
         <CardContent>
 
           <Box
             sx={{
-              display: "flex",
+
+              display:
+                "flex",
+
               justifyContent:
                 "space-between",
-              alignItems: "center",
+
+              alignItems:
+                "center",
+
               mb: 2,
+
+              gap: 2,
+
+              flexWrap:
+                "wrap",
             }}
           >
 
-            <Typography variant="h5">
-              🏆 Student Leaderboard
+            <Typography
+              variant="h5"
+            >
+              🏆 Overall Student Leaderboard
             </Typography>
 
+
             <Typography
-              color="text.secondary"
+              color=
+                "text.secondary"
             >
+
               Students:{" "}
-              {rankings.length}
+
+              {
+                rankings.length
+              }
+
             </Typography>
 
           </Box>
@@ -970,13 +2019,15 @@ function StudentPerformance() {
 
           <Box
             sx={{
-              overflowX: "auto",
+              overflowX:
+                "auto",
             }}
           >
 
             <Table
               sx={{
-                minWidth: 650,
+                minWidth:
+                  650,
               }}
             >
 
@@ -985,11 +2036,15 @@ function StudentPerformance() {
                 <TableRow>
 
                   <TableCell>
-                    <b>Rank</b>
+                    <b>
+                      Rank
+                    </b>
                   </TableCell>
 
                   <TableCell>
-                    <b>Student</b>
+                    <b>
+                      Student
+                    </b>
                   </TableCell>
 
                   <TableCell>
@@ -999,7 +2054,9 @@ function StudentPerformance() {
                   </TableCell>
 
                   <TableCell>
-                    <b>Attempts</b>
+                    <b>
+                      Attempts
+                    </b>
                   </TableCell>
 
                 </TableRow>
@@ -1009,53 +2066,107 @@ function StudentPerformance() {
 
               <TableBody>
 
-                {rankings.map(
-                  (student) => (
+                {
+                  rankings.map(
+                    (
+                      student
+                    ) => (
 
-                    <TableRow
-                      key={
-                        student.rank
-                      }
-                      hover
-                    >
-
-                      <TableCell>
-
-                        {student.rank ===
-                        1
-                          ? "🥇"
-                          : student.rank ===
-                            2
-                          ? "🥈"
-                          : student.rank ===
-                            3
-                          ? "🥉"
-                          : student.rank}
-
-                      </TableCell>
-
-                      <TableCell>
-                        {
-                          student.student_name
+                      <TableRow
+                        key={
+                          student
+                            .rank
                         }
-                      </TableCell>
+                        hover
+                      >
 
-                      <TableCell>
-                        {
-                          student.average_score
-                        }
-                      </TableCell>
+                        <TableCell>
 
-                      <TableCell>
-                        {
-                          student.attempts
-                        }
+                          {
+                            student
+                              .rank ===
+                            1
+
+                              ? "🥇"
+
+                              : student
+                                  .rank ===
+                                2
+
+                              ? "🥈"
+
+                              : student
+                                  .rank ===
+                                3
+
+                              ? "🥉"
+
+                              : student
+                                  .rank
+                          }
+
+                        </TableCell>
+
+
+                        <TableCell>
+
+                          {
+                            student
+                              .student_name
+                          }
+
+                        </TableCell>
+
+
+                        <TableCell>
+
+                          {
+                            student
+                              .average_score
+                          }
+
+                        </TableCell>
+
+
+                        <TableCell>
+
+                          {
+                            student
+                              .attempts
+                          }
+
+                        </TableCell>
+
+                      </TableRow>
+
+                    )
+                  )
+                }
+
+
+                {
+                  rankings.length ===
+                    0 && (
+
+                    <TableRow>
+
+                      <TableCell
+                        colSpan={4}
+                        align="center"
+                        sx={{
+                          py: 4,
+                        }}
+                      >
+
+                        No ranking data
+                        available.
+
                       </TableCell>
 
                     </TableRow>
 
                   )
-                )}
+                }
 
               </TableBody>
 
@@ -1067,10 +2178,9 @@ function StudentPerformance() {
 
       </Card>
 
+
     </Container>
-
   );
-
 }
 
 

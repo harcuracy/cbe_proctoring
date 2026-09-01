@@ -50,6 +50,56 @@ import {
   getAdvancedAnalytics,
 } from "../../services/advancedAnalyticsService";
 
+// ==========================================
+// STANDARD ATTEMPT RISK
+// ==========================================
+
+const getAttemptRisk = (points) => {
+  const score = Number(points || 0);
+
+  if (score >= 100) {
+    return "Critical";
+  }
+
+  if (score >= 80) {
+    return "High";
+  }
+
+  if (score >= 50) {
+    return "Medium";
+  }
+
+  if (score >= 30) {
+    return "Warning";
+  }
+
+  return "Low";
+};
+
+
+// ==========================================
+// RISK CHIP COLOR
+// ==========================================
+
+const getRiskColor = (risk) => {
+  if (risk === "Critical") {
+    return "error";
+  }
+
+  if (risk === "High") {
+    return "error";
+  }
+
+  if (risk === "Medium") {
+    return "warning";
+  }
+
+  if (risk === "Warning") {
+    return "warning";
+  }
+
+  return "success";
+};
 
 function AdvancedAnalytics() {
   const navigate = useNavigate();
@@ -67,6 +117,27 @@ function AdvancedAnalytics() {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] =
     useState(10);
+
+  // ==========================================
+  // NORMALIZE RISK USING CURRENT THRESHOLDS
+  // ==========================================
+
+  const normalizedReports =
+  useMemo(() => {
+
+    return reports.map(
+      (report) => ({
+
+        ...report,
+
+        risk_level:
+          getAttemptRisk(
+            report.total_points
+          ),
+      })
+    );
+
+  }, [reports]);
 
 
   // ==========================================
@@ -104,7 +175,7 @@ function AdvancedAnalytics() {
   // ==========================================
 
   const filteredReports = useMemo(() => {
-    return reports.filter((report) => {
+    return normalizedReports.filter((report) => {
       const student =
         report.student_name || "";
 
@@ -152,7 +223,7 @@ function AdvancedAnalytics() {
       );
     });
   }, [
-    reports,
+    normalizedReports,
     search,
     riskFilter,
     fromDate,
@@ -236,24 +307,43 @@ function AdvancedAnalytics() {
       : 0;
 
 
+  const criticalRisk =
+    filteredReports.filter(
+      (report) =>
+        report.risk_level ===
+        "Critical"
+    ).length;
+
+
   const highRisk =
     filteredReports.filter(
       (report) =>
-        report.risk_level === "High"
+        report.risk_level ===
+        "High"
     ).length;
 
 
   const mediumRisk =
     filteredReports.filter(
       (report) =>
-        report.risk_level === "Medium"
+        report.risk_level ===
+        "Medium"
+    ).length;
+
+
+  const warningRisk =
+    filteredReports.filter(
+      (report) =>
+        report.risk_level ===
+        "Warning"
     ).length;
 
 
   const lowRisk =
     filteredReports.filter(
       (report) =>
-        report.risk_level === "Low"
+        report.risk_level ===
+        "Low"
     ).length;
 
 
@@ -263,12 +353,20 @@ function AdvancedAnalytics() {
 
   const riskChart = [
     {
+      name: "Critical",
+      value: criticalRisk,
+    },
+    {
       name: "High",
       value: highRisk,
     },
     {
       name: "Medium",
       value: mediumRisk,
+    },
+    {
+      name: "Warning",
+      value: warningRisk,
     },
     {
       name: "Low",
@@ -278,8 +376,10 @@ function AdvancedAnalytics() {
 
 
   const COLORS = [
+    "#b71c1c",
     "#f44336",
     "#ff9800",
+    "#ffc107",
     "#4caf50",
   ];
 
@@ -288,22 +388,49 @@ function AdvancedAnalytics() {
     filteredReports.length || 1;
 
 
-  const riskPercentage = {
-    high: Math.round(
-      (highRisk * 100) /
-        totalForRisk
-    ),
+    const riskPercentage = {
 
-    medium: Math.round(
-      (mediumRisk * 100) /
-        totalForRisk
-    ),
-
-    low: Math.round(
-      (lowRisk * 100) /
-        totalForRisk
-    ),
-  };
+      critical:
+        Math.round(
+          (
+            criticalRisk *
+            100
+          ) /
+          totalForRisk
+        ),
+      high:
+        Math.round(
+          (
+            highRisk *
+            100
+          ) /
+          totalForRisk
+        ),
+      medium:
+        Math.round(
+          (
+            mediumRisk *
+            100
+          ) /
+          totalForRisk
+        ),
+      warning:
+        Math.round(
+          (
+            warningRisk *
+            100
+          ) /
+          totalForRisk
+        ),
+      low:
+        Math.round(
+          (
+            lowRisk *
+            100
+          ) /
+          totalForRisk
+        ),
+    };
 
 
   // ==========================================
@@ -393,60 +520,75 @@ function AdvancedAnalytics() {
   // TOP SUSPICIOUS STUDENTS
   // ==========================================
 
-  const topStudents = useMemo(() => {
-    const grouped = {};
+  const topStudents =
+    useMemo(() => {
 
-    const riskRank = {
-      Low: 1,
-      Medium: 2,
-      High: 3,
-    };
+      const grouped = {};
 
-    filteredReports.forEach(
-      (report) => {
-        const name =
-          report.student_name ||
-          "Unknown";
 
-        if (!grouped[name]) {
-          grouped[name] = {
-            student_name: name,
-            total_points: 0,
-            attempts: 0,
-            risk_level: "Low",
-          };
+      filteredReports.forEach(
+        (report) => {
+
+          const name =
+            report.student_name ||
+            "Unknown";
+
+
+          if (!grouped[name]) {
+
+            grouped[name] = {
+
+              student_name:
+                name,
+
+              total_points:
+                0,
+
+              attempts:
+                0,
+            };
+          }
+
+
+          grouped[name]
+            .total_points +=
+            Number(
+              report.total_points ||
+              0
+            );
+
+
+          grouped[name]
+            .attempts += 1;
         }
+      );
 
-        grouped[name].total_points +=
-          Number(
-            report.total_points || 0
-          );
 
-        grouped[name].attempts += 1;
-
-        if (
-          riskRank[
-            report.risk_level
-          ] >
-          riskRank[
-            grouped[name]
-              .risk_level
-          ]
-        ) {
-          grouped[name].risk_level =
-            report.risk_level;
-        }
-      }
-    );
-
-    return Object.values(grouped)
-      .sort(
-        (a, b) =>
-          b.total_points -
-          a.total_points
+      return Object.values(
+        grouped
       )
-      .slice(0, 5);
-  }, [filteredReports]);
+        .map(
+          (student) => ({
+
+            ...student,
+
+            risk_level:
+              getAttemptRisk(
+                student.total_points
+              ),
+          })
+        )
+        .sort(
+          (a, b) =>
+            b.total_points -
+            a.total_points
+        )
+        .slice(
+          0,
+          5
+        );
+
+    }, [filteredReports]);
 
 
   // ==========================================
@@ -656,58 +798,98 @@ function AdvancedAnalytics() {
         spacing={3}
         sx={{ mb: 4 }}
       >
-
         {[
           {
-            title: "Total Attempts",
+            title:
+              "Total Attempts",
+
             value:
               filteredReports.length,
-            color: "primary",
+
+            color:
+              "primary",
           },
 
           {
-            title: "High Risk",
-            value: highRisk,
-            color: "error",
+            title:
+              "Critical Risk",
+
+            value:
+              criticalRisk,
+
+            color:
+              "error",
           },
 
           {
-            title: "Medium Risk",
-            value: mediumRisk,
+            title:
+              "High Risk",
+
+            value:
+              highRisk,
+
+            color:
+              "error",
+          },
+
+          {
+            title:
+              "Medium Risk",
+
+            value:
+              mediumRisk,
+
             color:
               "warning.main",
           },
 
           {
-            title: "Low Risk",
-            value: lowRisk,
+            title:
+              "Warning",
+
+            value:
+              warningRisk,
+
+            color:
+              "warning.main",
+          },
+
+          {
+            title:
+              "Low Risk",
+
+            value:
+              lowRisk,
+
             color:
               "success.main",
           },
 
           {
-            title: "Average Score",
-            value: averageScore,
-            color: "primary",
+            title:
+              "Average Score",
+
+            value:
+              averageScore,
+
+            color:
+              "primary",
           },
         ].map((item) => (
-
           <Grid
             key={item.title}
             size={{
               xs: 12,
               sm: 6,
-              md: 2.4,
+              md: 3,
             }}
           >
-
             <Card
               elevation={4}
               sx={{
                 height: "100%",
               }}
             >
-
               <CardContent>
 
                 <Typography
@@ -736,7 +918,6 @@ function AdvancedAnalytics() {
 
       </Grid>
 
-
       {/* CHARTS ROW 1 */}
 
       <Grid
@@ -744,7 +925,6 @@ function AdvancedAnalytics() {
         spacing={3}
         sx={{ mb: 4 }}
       >
-
         {/* RISK */}
 
         <Grid
@@ -753,14 +933,12 @@ function AdvancedAnalytics() {
             md: 4,
           }}
         >
-
           <Card
             elevation={3}
             sx={{
               height: "100%",
             }}
           >
-
             <CardContent>
 
               <Typography
@@ -769,7 +947,6 @@ function AdvancedAnalytics() {
               >
                 Risk Distribution
               </Typography>
-
 
               <Box
                 sx={{
@@ -781,7 +958,6 @@ function AdvancedAnalytics() {
                   width="100%"
                   height="100%"
                 >
-
                   <PieChart>
 
                     <Pie
@@ -827,41 +1003,70 @@ function AdvancedAnalytics() {
 
               </Box>
 
-
               <Box
                 sx={{
                   display: "flex",
                   justifyContent:
                     "space-around",
                   flexWrap: "wrap",
-                  gap: 1,
+                  gap: 2,
                   mt: 1,
                 }}
               >
 
                 <Typography>
-                  High:{" "}
-                  {riskPercentage.high}%
+                  Critical:{" "}
+                  {
+                    riskPercentage
+                      .critical
+                  }
+                  %
                 </Typography>
+
+
+                <Typography>
+                  High:{" "}
+                  {
+                    riskPercentage
+                      .high
+                  }
+                  %
+                </Typography>
+
 
                 <Typography>
                   Medium:{" "}
-                  {riskPercentage.medium}%
+                  {
+                    riskPercentage
+                      .medium
+                  }
+                  %
+                </Typography>
+
+                <Typography>
+                  Warning:{" "}
+                  {
+                    riskPercentage
+                      .warning
+                  }
+                  %
                 </Typography>
 
                 <Typography>
                   Low:{" "}
-                  {riskPercentage.low}%
+                  {
+                    riskPercentage
+                      .low
+                  }
+                  %
                 </Typography>
 
               </Box>
-
             </CardContent>
 
           </Card>
 
         </Grid>
-
 
         {/* EXAM POINTS */}
 
@@ -871,7 +1076,6 @@ function AdvancedAnalytics() {
             md: 8,
           }}
         >
-
           <Card
             elevation={3}
             sx={{
@@ -887,7 +1091,6 @@ function AdvancedAnalytics() {
               >
                 Exam Wise Suspicious Points
               </Typography>
-
 
               <Box
                 sx={{
@@ -1076,12 +1279,20 @@ function AdvancedAnalytics() {
                   Low
                 </MenuItem>
 
+                <MenuItem value="Warning">
+                  Warning
+                </MenuItem>
+
                 <MenuItem value="Medium">
                   Medium
                 </MenuItem>
 
                 <MenuItem value="High">
                   High
+                </MenuItem>
+
+                <MenuItem value="Critical">
+                  Critical
                 </MenuItem>
 
               </Select>
@@ -1399,21 +1610,17 @@ function AdvancedAnalytics() {
 
                         <TableCell>
 
-                          <Chip
-                            label={
+                        <Chip
+                          label={
+                            report.risk_level
+                          }
+                          color={
+                            getRiskColor(
                               report.risk_level
-                            }
-                            color={
-                              report.risk_level ===
-                              "High"
-                                ? "error"
-                                : report.risk_level ===
-                                  "Medium"
-                                ? "warning"
-                                : "success"
-                            }
-                            size="small"
-                          />
+                            )
+                          }
+                          size="small"
+                        />
 
                         </TableCell>
 
@@ -1640,21 +1847,17 @@ function AdvancedAnalytics() {
 
                     <TableCell>
 
-                      <Chip
-                        label={
+                    <Chip
+                      label={
+                        student.risk_level
+                      }
+                      color={
+                        getRiskColor(
                           student.risk_level
-                        }
-                        color={
-                          student.risk_level ===
-                          "High"
-                            ? "error"
-                            : student.risk_level ===
-                              "Medium"
-                            ? "warning"
-                            : "success"
-                        }
-                        size="small"
-                      />
+                        )
+                      }
+                      size="small"
+                    />
 
                     </TableCell>
 

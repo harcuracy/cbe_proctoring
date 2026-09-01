@@ -99,6 +99,102 @@ import {
       "#2e7d32",
       "#7b1fa2",
     ];
+
+    // ==========================================
+    // ATTEMPT RISK LEVEL
+    // ==========================================
+
+    const getAttemptRisk = (points) => {
+
+      const score =
+        Number(points || 0);
+
+      if (score >= 100) {
+        return "Critical";
+      }
+
+      if (score >= 80) {
+        return "High";
+      }
+
+      if (score >= 50) {
+        return "Medium";
+      }
+
+      if (score >= 30) {
+        return "Warning";
+      }
+
+      return "Low";
+    };
+
+
+    // ==========================================
+    // RISK CHIP COLOR
+    // ==========================================
+
+    const getRiskColor = (risk) => {
+
+      if (risk === "Critical") {
+        return "error";
+      }
+
+      if (risk === "High") {
+        return "error";
+      }
+
+      if (risk === "Medium") {
+        return "warning";
+      }
+
+      if (risk === "Warning") {
+        return "warning";
+      }
+
+      return "success";
+    };
+
+
+    // ==========================================
+    // INDIVIDUAL EVENT WEIGHT
+    // ==========================================
+
+    const getEventWeight = (points) => {
+
+      const value =
+        Number(points || 0);
+
+      if (value >= 10) {
+        return "Major";
+      }
+
+      if (value >= 5) {
+        return "Moderate";
+      }
+
+      return "Minor";
+    };
+
+
+    // ==========================================
+    // EVENT COLOR
+    // ==========================================
+
+    const getEventColor = (points) => {
+
+      const value =
+        Number(points || 0);
+
+      if (value >= 10) {
+        return "error";
+      }
+
+      if (value >= 5) {
+        return "warning";
+      }
+
+      return "success";
+    };
   
   
     // ==========================================
@@ -224,80 +320,17 @@ import {
   
     }, [details]);
   
-  
     // ==========================================
-    // CALCULATE EVENT SUMMARY
+    // CALCULATE ATTEMPT SUMMARY
     // ==========================================
-  
-    const derivedSummary = useMemo(() => {
-  
+
+    const derivedSummary =
+    useMemo(() => {
+
       const events =
         details?.events || [];
-  
-  
-      if (events.length === 0) {
-  
-        return {
-  
-          high: 0,
-  
-          medium: 0,
-  
-          low: 0,
-  
-          averagePoints: 0,
-  
-          mostCommonEvent:
-            "No Events",
-  
-        };
-  
-      }
-  
-  
-      // High Risk = 15 points or more
-  
-      const high =
-        events.filter(
-          (event) =>
-            Number(
-              event.points || 0
-            ) >= 15
-        ).length;
-  
-  
-      // Medium Risk = 8 - 14 points
-  
-      const medium =
-        events.filter((event) => {
-  
-          const points =
-            Number(
-              event.points || 0
-            );
-  
-  
-          return (
-            points >= 8 &&
-            points < 15
-          );
-  
-        }).length;
-  
-  
-      // Low Risk = below 8 points
-  
-      const low =
-        events.filter(
-          (event) =>
-            Number(
-              event.points || 0
-            ) < 8
-        ).length;
-  
-  
-      // Total points
-  
+
+
       const totalPoints =
         events.reduce(
           (sum, event) =>
@@ -307,46 +340,53 @@ import {
             ),
           0
         );
-  
-  
-      // Average points
-  
+
+
       const averagePoints =
-        Number(
-          (
-            totalPoints /
-            events.length
-          ).toFixed(2)
-        );
-  
-  
-      // Most common event
-  
+        events.length > 0
+          ? Number(
+              (
+                totalPoints /
+                events.length
+              ).toFixed(2)
+            )
+          : 0;
+
+
       const mostCommonEvent =
-        [...eventSummary]
-          .sort(
-            (a, b) =>
-              b.count -
-              a.count
-          )[0]?.name ||
-        "No Events";
-  
-  
+        eventSummary.length > 0
+          ? [...eventSummary]
+              .sort(
+                (a, b) =>
+                  b.count -
+                  a.count
+              )[0]?.name
+          : "No Events";
+
+
       return {
-  
-        high,
-  
-        medium,
-  
-        low,
-  
+
+        totalEvents:
+          events.length,
+
+        totalPoints,
+
+        riskLevel:
+          getAttemptRisk(
+            totalPoints
+          ),
+
         averagePoints,
-  
-        mostCommonEvent,
-  
+
+        mostCommonEvent:
+          mostCommonEvent ||
+          "No Events",
       };
-  
-    }, [details, eventSummary]);
+
+    }, [
+      details,
+      eventSummary,
+    ]);
   
   
     // ==========================================
@@ -695,20 +735,18 @@ import {
   
                 <Box sx={{ mt: 2 }}>
   
-                  <Chip
-                    label={
-                      details.risk_level
-                    }
-                    color={
-                      details.risk_level ===
-                      "High"
-                        ? "error"
-                        : details.risk_level ===
-                          "Medium"
-                        ? "warning"
-                        : "success"
-                    }
-                  />
+                <Chip
+                  label={
+                    derivedSummary
+                      .riskLevel
+                  }
+                  color={
+                    getRiskColor(
+                      derivedSummary
+                        .riskLevel
+                    )
+                  }
+                />
   
                 </Box>
   
@@ -722,194 +760,222 @@ import {
   
   
         {/* =====================================
-            EVENT SUMMARY CARDS
-        ====================================== */}
-  
-        <Box
-          sx={{
-  
-            display: "grid",
-  
-            gridTemplateColumns: {
-  
-              xs: "1fr",
-  
-              sm: "repeat(2, 1fr)",
-  
-              md: "repeat(5, 1fr)",
-  
-            },
-  
-            gap: 3,
-  
-            mb: 4,
-  
-          }}
-        >
-  
-          {/* High Risk */}
-  
-          <Card
-            elevation={3}
-            sx={{
-              height: "100%",
-            }}
-          >
-  
-            <CardContent>
-  
-              <Typography
-                color="text.secondary"
+                ATTEMPT AI SUMMARY CARDS
+            ===================================== */}
+
+            <Box
+              sx={{
+
+                display: "grid",
+
+                gridTemplateColumns: {
+
+                  xs: "1fr",
+
+                  sm: "repeat(2, 1fr)",
+
+                  md: "repeat(5, 1fr)",
+                },
+
+                gap: 3,
+
+                mb: 4,
+              }}
+            >
+
+
+              {/* TOTAL EVENTS */}
+
+              <Card
+                elevation={3}
+                sx={{
+                  height: "100%",
+                }}
               >
-                High Risk Events
-              </Typography>
-  
-  
-              <Typography
-                variant="h3"
-                color="error"
-                fontWeight="bold"
-                sx={{ mt: 1 }}
+
+                <CardContent>
+
+                  <Typography
+                    color="text.secondary"
+                  >
+                    Total AI Events
+                  </Typography>
+
+
+                  <Typography
+                    variant="h3"
+                    color="primary"
+                    fontWeight="bold"
+                    sx={{
+                      mt: 1,
+                    }}
+                  >
+                    {
+                      derivedSummary
+                        .totalEvents
+                    }
+                  </Typography>
+
+                </CardContent>
+
+              </Card>
+
+
+              {/* TOTAL POINTS */}
+
+              <Card
+                elevation={3}
+                sx={{
+                  height: "100%",
+                }}
               >
-                {derivedSummary.high}
-              </Typography>
-  
-            </CardContent>
-  
-          </Card>
-  
-  
-          {/* Medium Risk */}
-  
-          <Card
-            elevation={3}
-            sx={{
-              height: "100%",
-            }}
-          >
-  
-            <CardContent>
-  
-              <Typography
-                color="text.secondary"
+
+                <CardContent>
+
+                  <Typography
+                    color="text.secondary"
+                  >
+                    Total Suspicious Points
+                  </Typography>
+
+
+                  <Typography
+                    variant="h3"
+                    color="error"
+                    fontWeight="bold"
+                    sx={{
+                      mt: 1,
+                    }}
+                  >
+                    {
+                      derivedSummary
+                        .totalPoints
+                    }
+                  </Typography>
+
+                </CardContent>
+
+              </Card>
+
+
+              {/* OVERALL RISK */}
+
+              <Card
+                elevation={3}
+                sx={{
+                  height: "100%",
+                }}
               >
-                Medium Risk Events
-              </Typography>
-  
-  
-              <Typography
-                variant="h3"
-                color="warning.main"
-                fontWeight="bold"
-                sx={{ mt: 1 }}
+
+                <CardContent>
+
+                  <Typography
+                    color="text.secondary"
+                  >
+                    Overall Risk
+                  </Typography>
+
+
+                  <Box
+                    sx={{
+                      mt: 2,
+                    }}
+                  >
+
+                    <Chip
+                      label={
+                        derivedSummary
+                          .riskLevel
+                      }
+                      color={
+                        getRiskColor(
+                          derivedSummary
+                            .riskLevel
+                        )
+                      }
+                    />
+
+                  </Box>
+
+                </CardContent>
+
+              </Card>
+
+
+              {/* AVERAGE EVENT POINTS */}
+
+              <Card
+                elevation={3}
+                sx={{
+                  height: "100%",
+                }}
               >
-                {derivedSummary.medium}
-              </Typography>
-  
-            </CardContent>
-  
-          </Card>
-  
-  
-          {/* Low Risk */}
-  
-          <Card
-            elevation={3}
-            sx={{
-              height: "100%",
-            }}
-          >
-  
-            <CardContent>
-  
-              <Typography
-                color="text.secondary"
+
+                <CardContent>
+
+                  <Typography
+                    color="text.secondary"
+                  >
+                    Average Event Points
+                  </Typography>
+
+
+                  <Typography
+                    variant="h3"
+                    color="primary"
+                    fontWeight="bold"
+                    sx={{
+                      mt: 1,
+                    }}
+                  >
+                    {
+                      derivedSummary
+                        .averagePoints
+                    }
+                  </Typography>
+
+                </CardContent>
+
+              </Card>
+
+
+              {/* MOST COMMON EVENT */}
+
+              <Card
+                elevation={3}
+                sx={{
+                  height: "100%",
+                }}
               >
-                Low Risk Events
-              </Typography>
-  
-  
-              <Typography
-                variant="h3"
-                color="success.main"
-                fontWeight="bold"
-                sx={{ mt: 1 }}
-              >
-                {derivedSummary.low}
-              </Typography>
-  
-            </CardContent>
-  
-          </Card>
-  
-  
-          {/* Average Event Points */}
-  
-          <Card
-            elevation={3}
-            sx={{
-              height: "100%",
-            }}
-          >
-  
-            <CardContent>
-  
-              <Typography
-                color="text.secondary"
-              >
-                Average Event Points
-              </Typography>
-  
-  
-              <Typography
-                variant="h3"
-                color="primary"
-                fontWeight="bold"
-                sx={{ mt: 1 }}
-              >
-                {
-                  derivedSummary.averagePoints
-                }
-              </Typography>
-  
-            </CardContent>
-  
-          </Card>
-  
-  
-          {/* Most Common Event */}
-  
-          <Card
-            elevation={3}
-            sx={{
-              height: "100%",
-            }}
-          >
-  
-            <CardContent>
-  
-              <Typography
-                color="text.secondary"
-              >
-                Most Common Event
-              </Typography>
-  
-  
-              <Typography
-                variant="h6"
-                fontWeight="bold"
-                sx={{ mt: 2 }}
-              >
-                {
-                  derivedSummary.mostCommonEvent
-                }
-              </Typography>
-  
-            </CardContent>
-  
-          </Card>
-  
-        </Box>
+
+                <CardContent>
+
+                  <Typography
+                    color="text.secondary"
+                  >
+                    Most Common Event
+                  </Typography>
+
+
+                  <Typography
+                    variant="h6"
+                    fontWeight="bold"
+                    sx={{
+                      mt: 2,
+                    }}
+                  >
+                    {
+                      derivedSummary
+                        .mostCommonEvent
+                    }
+                  </Typography>
+
+                </CardContent>
+
+              </Card>
+
+
+            </Box>
   
   
         {/* =====================================
@@ -1572,7 +1638,7 @@ import {
                     </TableCell>
   
                     <TableCell>
-                      <b>Risk</b>
+                      <b>Event Weight</b>
                     </TableCell>
   
                     <TableCell>
@@ -1620,27 +1686,18 @@ import {
                             <Chip
                               size="small"
                               label={
-                                event.points >=
-                                15
-                                  ? "High"
-                                  : event.points >=
-                                    8
-                                  ? "Medium"
-                                  : "Low"
+                                getEventWeight(
+                                  event.points
+                                )
                               }
                               color={
-                                event.points >=
-                                15
-                                  ? "error"
-                                  : event.points >=
-                                    8
-                                  ? "warning"
-                                  : "success"
+                                getEventColor(
+                                  event.points
+                                )
                               }
                             />
-  
+
                           </TableCell>
-  
   
                           <TableCell>
                             {new Date(
