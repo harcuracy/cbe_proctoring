@@ -1,5 +1,3 @@
-from .user import router as user_router
-from . import user
-from . import exam
-from . import question
-from . import exam_attempt
+from app.routers import proctor, websocket
+
+__all__ = ["proctor", "websocket"]

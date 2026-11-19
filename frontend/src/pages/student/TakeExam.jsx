@@ -48,8 +48,10 @@ import {
 } from "../../services/examAttemptService";
 
 import {
+  buildConcentrationWarning,
   getProctorStatus,
   logProctorViolation,
+  speakStudentWarning,
 } from "../../services/proctorService";
 
 import {
@@ -171,6 +173,15 @@ function TakeExam() {
     head_status:
       "Straight",
 
+    mouth_status:
+      "Normal",
+
+    concentration_status:
+      "Concentrating",
+
+    spoken_warning:
+      null,
+
     phone_detected:
       false,
 
@@ -242,6 +253,32 @@ function TakeExam() {
   // termination requests
   const terminatingRef =
     useRef(false);
+
+  const lastSpokenRef =
+    useRef(0);
+
+  const applyAIUpdateWithSpeech =
+    (payload) => {
+      if (!payload) return;
+      const warning =
+        buildConcentrationWarning(
+          payload
+        );
+      setAIStatus(
+        (previous) => ({
+          ...previous,
+          ...payload,
+          spoken_warning:
+            warning,
+        })
+      );
+      if (warning) {
+        speakStudentWarning(
+          warning,
+          lastSpokenRef
+        );
+      }
+    };
 
 
   // ==========================================
@@ -842,13 +879,8 @@ function TakeExam() {
         }
 
 
-        setAIStatus(
-          (previous) => ({
-
-            ...previous,
-
-            ...message,
-          })
+        applyAIUpdateWithSpeech(
+          message
         );
 
 
@@ -1288,14 +1320,12 @@ function TakeExam() {
                 );
 
 
-              setAIStatus(
-                (previous) => ({
-
-                  ...previous,
-
+              applyAIUpdateWithSpeech(
+                {
+                  ...data,
                   suspicious_score:
                     score,
-                })
+                }
               );
 
 
@@ -1374,13 +1404,8 @@ function TakeExam() {
         }
 
 
-        setAIStatus(
-          (previous) => ({
-
-            ...previous,
-
-            ...data,
-          })
+        applyAIUpdateWithSpeech(
+          data
         );
 
 
@@ -2015,6 +2040,39 @@ function TakeExam() {
 
             <Typography>
 
+              Mouth:{" "}
+
+              {
+                aiStatus
+                  .mouth_status ||
+                "Normal"
+              }
+
+            </Typography>
+
+
+            <Typography
+              color={
+                aiStatus.concentration_status ===
+                "Not Concentrating"
+                  ? "error"
+                  : "success.main"
+              }
+            >
+
+              Concentration:{" "}
+
+              {
+                aiStatus
+                  .concentration_status ||
+                "Concentrating"
+              }
+
+            </Typography>
+
+
+            <Typography>
+
               Phone:{" "}
 
               {
@@ -2078,6 +2136,15 @@ function TakeExam() {
               {" / 3"}
 
             </Typography>
+
+            {aiStatus.spoken_warning && (
+              <Alert
+                severity="warning"
+                sx={{ mt: 2 }}
+              >
+                {aiStatus.spoken_warning}
+              </Alert>
+            )}
 
           </Box>
 

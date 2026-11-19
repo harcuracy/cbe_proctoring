@@ -6,23 +6,20 @@ import os
 
 load_dotenv()
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./proctoring.db")
 
-engine = create_engine(
-    DATABASE_URL,
-    pool_pre_ping=True
-)
+# SQLite requires check_same_thread=False for FastAPI concurrent request threads.
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine
-)
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
+
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
 
 
 def get_db():
+    """Yield a scoped SQLAlchemy database session per request."""
     db = SessionLocal()
     try:
         yield db

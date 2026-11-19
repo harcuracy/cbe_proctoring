@@ -55,3 +55,8 @@ Thumbs.db
 *.db
 *.sqlite
 *.sqlite3
+
+# ==============================
+# EVIDENCE SNAPSHOTS
+# ==============================
+backend/evidence/

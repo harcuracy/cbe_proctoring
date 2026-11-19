@@ -1,27 +1,27 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from app.ai.websocket_manager import connect, disconnect
+from app.ai.websocket_manager import manager
 
-router = APIRouter(
-    tags=["WebSocket"]
-)
+router = APIRouter(tags=["WebSocket"])
 
 
-@router.websocket("/ws/proctor")
-async def websocket_endpoint(websocket: WebSocket):
-
-    await connect(websocket)
-
+@router.websocket("/ws/sessions/{session_id}")
+async def session_websocket_endpoint(websocket: WebSocket, session_id: int):
+    """Stream real-time proctoring events and risk updates for a single session."""
+    await manager.connect(websocket, session_id=session_id)
     try:
         while True:
             await websocket.receive_text()
-
     except WebSocketDisconnect:
-        disconnect(websocket)
+        manager.disconnect(websocket, session_id=session_id)
 
 
-@router.get("/ws/test")
-def websocket_test():
-    return {
-        "message": "WebSocket Router Working"
-    }
+@router.websocket("/ws/proctor")
+async def global_websocket_endpoint(websocket: WebSocket):
+    """Stream real-time proctoring updates across all active sessions."""
+    await manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)

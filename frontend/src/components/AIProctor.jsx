@@ -5,6 +5,7 @@ import {
 } from "react";
 
 import {
+  Alert,
   Card,
   CardContent,
   Typography,
@@ -12,6 +13,10 @@ import {
 } from "@mui/material";
 
 import api from "../services/api";
+import {
+  buildConcentrationWarning,
+  speakStudentWarning,
+} from "../services/proctorService";
 
 import {
   connectWebSocket,
@@ -27,6 +32,8 @@ function AIProctor() {
 
   const intervalRef = useRef(null);
 
+  const lastSpokenRef = useRef(0);
+
 
   const [aiData, setAIData] = useState({
 
@@ -36,6 +43,12 @@ function AIProctor() {
 
     head_status: "Straight",
 
+    mouth_status: "Normal",
+
+    concentration_status: "Concentrating",
+
+    spoken_warning: null,
+
     phone_detected: false,
 
     suspicious_score: 0,
@@ -43,6 +56,19 @@ function AIProctor() {
     latest_event: "None",
 
   });
+
+  const handleProctorUpdate = (payload) => {
+    if (!payload) return;
+    const warning = buildConcentrationWarning(payload);
+    setAIData((previous) => ({
+      ...previous,
+      ...payload,
+      spoken_warning: warning,
+    }));
+    if (warning) {
+      speakStudentWarning(warning, lastSpokenRef);
+    }
+  };
 
 
   // =====================================
@@ -239,12 +265,7 @@ function AIProctor() {
       // Update monitoring display
       // ---------------------------------
 
-      setAIData(
-        (previous) => ({
-          ...previous,
-          ...response.data,
-        })
-      );
+      handleProctorUpdate(response.data);
 
 
     } catch (error) {
@@ -283,14 +304,7 @@ function AIProctor() {
       // Existing WebSocket updates
       connectWebSocket(
         (message) => {
-
-          setAIData(
-            (previous) => ({
-              ...previous,
-              ...message,
-            })
-          );
-
+          handleProctorUpdate(message);
         }
       );
 
@@ -384,6 +398,26 @@ function AIProctor() {
 
           <Grid item xs={6}>
             <Typography>
+              Mouth : {aiData.mouth_status || "Normal"}
+            </Typography>
+          </Grid>
+
+
+          <Grid item xs={6}>
+            <Typography
+              color={
+                aiData.concentration_status === "Not Concentrating"
+                  ? "error"
+                  : "success.main"
+              }
+            >
+              Concentration : {aiData.concentration_status || "Concentrating"}
+            </Typography>
+          </Grid>
+
+
+          <Grid item xs={6}>
+            <Typography>
 
               Phone :
               {aiData.phone_detected
@@ -417,6 +451,12 @@ function AIProctor() {
           </Grid>
 
         </Grid>
+
+        {aiData.spoken_warning && (
+          <Alert severity="warning" sx={{ mt: 2 }}>
+            {aiData.spoken_warning}
+          </Alert>
+        )}
 
       </CardContent>
 
