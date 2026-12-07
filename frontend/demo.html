@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#122747">
+  <title>Floor9 - Demo exam</title>
+  <link rel="stylesheet" href="./src/styles/main.css">
+  <link rel="stylesheet" href="./src/styles/demo.css">
+  <script type="module" src="./src/demo.js"></script>
+</head>
+<body class="demo-page">
+  <header class="demo-header"><a class="demo-brand" href="./"><span>F9</span>Floor9<small>CBE DEMO</small></a><a href="./">Back to exam studio</a></header>
+  <main class="demo-main">
+    <div class="demo-intro"><p class="eyebrow">TRY THE EXAM EXPERIENCE</p><h1>Python Fundamentals</h1><p>Five questions. Your own pace, within the time you choose.</p></div>
+    <p id="demo-notice" class="notice" role="status" hidden></p>
+    <section id="demo-setup" class="panel demo-setup" aria-labelledby="setup-title">
+      <div><span class="demo-badge">PREPARED PRACTICE EXAM</span><h2 id="setup-title">Ready for a test run?</h2><p class="hint">This local demo uses fixed questions about Python lists. No AI generation or hosted image review is called.</p><div class="demo-facts"><span><strong>5</strong> objective questions</span><span><strong>5</strong> total marks</span><span><strong>Easy</strong> difficulty</span></div><p class="hint">Answers save to this browser session's attempt. Refreshing keeps the original deadline. Submitting or reaching the deadline ends the exam and its proctoring session.</p></div>
+      <form id="demo-start-form"><label>Duration (minutes)<input id="demo-duration" type="number" min="1" max="180" step="1" value="3" required></label><fieldset class="demo-mode"><legend>Test mode</legend><label><input type="radio" name="monitoring" value="camera" checked><span><strong>Camera proctoring</strong><small>Your webcam is analyzed every three seconds during this demo. No audio is recorded.</small></span></label><label><input type="radio" name="monitoring" value="practice"><span><strong>Practice without camera</strong><small>Try the questions and timer. Camera monitoring will be off.</small></span></label></fieldset><p class="field-help">For local self-testing. Camera frames may create encrypted review evidence under your local retention settings.</p><button id="demo-start" class="primary full" type="submit">Start demo exam →</button></form>
+    </section>
+    <section id="demo-attempt" hidden aria-label="Demo exam attempt">
+      <div class="demo-layout"><section class="panel demo-paper"><div class="demo-paper-heading"><div><p class="eyebrow">OBJECTIVE EXAM</p><h2>Python Fundamentals</h2></div><span id="demo-progress" class="pill">0 of 5 answered</span></div><p class="hint">Choose one answer for each question. You can change your answers until submission or time expiry.</p><form id="demo-answer-form"><div id="demo-questions"></div><div class="demo-submit-row"><span id="demo-save-status" role="status">Answers will save automatically.</span><button id="demo-submit" class="primary" type="submit">Submit exam</button></div></form></section>
+      <aside class="demo-monitor"><section class="panel demo-clock-card"><p class="eyebrow">TIME REMAINING</p><strong id="demo-clock" role="timer" aria-label="Time remaining">03:00</strong><p id="demo-deadline" class="hint"></p><span id="demo-attempt-status" class="pill live">Exam in progress</span></section><section class="panel"><h2>Proctoring</h2><div class="demo-camera-stage"><video id="demo-camera" autoplay muted playsinline hidden></video><p id="demo-camera-placeholder">Camera not started</p></div><p id="demo-monitor-status" class="hint" role="status">Waiting for your test run.</p><p id="demo-observation" class="demo-observation" role="status"></p><button id="demo-resume-camera" class="secondary full" type="button" hidden>Resume camera</button><p class="field-help">Observations support human review. They do not change your exam mark.</p><p id="demo-session-reference" class="field-help"></p></section></aside></div>
+    </section>
+    <section id="demo-result" class="panel demo-result" aria-labelledby="result-title" hidden><span class="demo-badge">DEMO COMPLETED</span><h2 id="result-title">Your result</h2><strong id="demo-score"></strong><p id="demo-result-detail" class="hint"></p><p id="demo-ended-proctoring" class="demo-observation"></p><button id="demo-again" class="primary" type="button">Try another demo</button></section>
+    <footer><span>Floor9 · Local Computer-Based Examination demo</span><span>No real learner account required</span></footer>
+  </main>
+</body>
+</html>

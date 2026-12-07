@@ -1,0 +1,13 @@
+.env
+.env.*
+.venv
+venv
+venv312
+__pycache__
+**/__pycache__
+*.db
+*.sqlite*
+evidence
+tests
+production-readiness.json
+*.log

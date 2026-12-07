@@ -1,62 +1,39 @@
-# ==============================
-# BACKEND - PYTHON
-# ==============================
-backend/__pycache__/
-backend/**/__pycache__/
-*.pyc
-*.pyo
-*.pyd
+# Local secrets and Python environments
+.env
+.env.*
+!.env.example
+!.env.production.example
+.venv/
+venv/
+venv312/
 
-# Python virtual environments
-backend/venv/
-backend/venv312/
-backend/.venv/
-
-# Backend environment secrets
-backend/.env
-
-# Python cache/testing
+# Python caches and checks
+__pycache__/
+*.py[cod]
 .pytest_cache/
 .mypy_cache/
 .coverage
 
-# ==============================
-# FRONTEND
-# ==============================
-frontend/node_modules/
-frontend/dist/
-frontend/.vite/
-
-# Frontend environment variables
-frontend/.env
-frontend/.env.local
-frontend/.env.production
-
-# ==============================
-# IDE
-# ==============================
-.vscode/
-.idea/
-
-# ==============================
-# OPERATING SYSTEM
-# ==============================
-.DS_Store
-Thumbs.db
-
-# ==============================
-# LOG FILES
-# ==============================
-*.log
-
-# ==============================
-# LOCAL DATABASES
-# ==============================
+# Private runtime data, labelled datasets and backups
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
-
-# ==============================
-# EVIDENCE SNAPSHOTS
-# ==============================
 backend/evidence/
+backend/backups/
+backend/datasets/
+backend/logs/
+*.cbedraft
+node_modules/
+frontend/dist/
+reports/
+*.log
+/ci-artifacts/
+/ai-image.tar.gz
+/deploy/aws/github-vars.local.json
+
+# Editor and operating system state
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

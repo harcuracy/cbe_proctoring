@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#38bdf8"><title>Floor9 — Examination</title><link rel="stylesheet" href="./src/styles/main.css"><link rel="stylesheet" href="./src/styles/exam.css"><script type="module" src="./src/exam.js"></script></head>
+<body class="candidate-page">
+<header class="candidate-header"><a class="candidate-brand" href="./exam.html">F9 <strong>Floor9</strong></a><span>Secure examination workspace</span><strong id="exam-clock" aria-label="Time remaining">Not started</strong></header>
+<main class="candidate-main">
+  <p id="exam-notice" class="notice" role="status" aria-live="polite" hidden></p>
+  <section id="exam-access" class="panel access-panel"><p class="eyebrow">CANDIDATE ACCESS</p><h1>Enter your examination</h1><p class="hint">Use the attempt ID and access token provided by your institution. Open the exam in one browser window.</p>
+    <form id="access-form"><label>Attempt ID<input id="attempt-id" required pattern="[a-f0-9]{32}" maxlength="32" autocomplete="off"></label><label>Access token<input id="attempt-token" type="password" required autocomplete="off" maxlength="200"></label><button class="primary" type="submit">Continue to checks</button></form>
+  </section>
+  <section id="exam-preflight" class="panel" hidden><p class="eyebrow">BEFORE YOU BEGIN</p><h1 id="preflight-title">Examination checks</h1><p id="exam-details" class="hint"></p>
+    <ul class="preflight-rules"><li>Use a laptop or desktop with a working camera and microphone. Phones and tablets are not supported.</li><li>Close other tabs, windows and applications before starting. This website cannot verify that they are all closed.</li><li>Stay in fullscreen. Switching away or minimizing blocks answers.</li><li id="voice-rules">Voice activity is monitored locally when enabled.</li><li id="camera-policy-rules"></li><li id="policy-point-rules"></li><li>Camera frames are sent for proctoring. Microphone audio stays on this device; no audio recording or transcript is uploaded.</li></ul>
+    <label class="inline-label"><input id="rules-agreed" type="checkbox"> I have closed other tabs and apps and understand the exam rules.</label>
+    <div id="preflight-camera"></div><button id="check-equipment" class="secondary" type="button">Check camera and microphone</button><p id="equipment-status" class="hint" role="status">Equipment has not been checked.</p>
+    <button id="start-exam" class="primary" type="button" disabled>Enter fullscreen and start exam</button>
+  </section>
+  <div id="candidate-runtime" class="candidate-layout" hidden>
+    <section class="panel"><h1 id="candidate-title"></h1><p id="answer-progress" class="hint"></p><form id="candidate-answer-form"><div id="candidate-questions"></div><button id="submit-attempt" class="primary" type="submit">Submit examination</button></form><p id="answer-save-status" class="hint" role="status"></p></section>
+    <aside class="panel candidate-monitor"><h2>Monitoring</h2><video id="candidate-camera" autoplay muted playsinline aria-label="Your camera preview"></video><p id="camera-check-status" class="hint" role="status"></p><p id="voice-warning-count"></p><p id="focus-warning-count"></p><p id="camera-warning-count"></p><p id="policy-point-count"></p><p class="hint">Camera direction does not establish concentration. Speech detection may include nearby speakers. Monitoring events are recorded for review.</p><button id="leave-exam" class="quiet" type="button">Disconnect this device</button></aside>
+  </div>
+  <section id="attempt-ended" class="panel" hidden><h1 id="ended-title">Examination closed</h1><p id="ended-detail" class="hint"></p><p>Only answers saved before the attempt closed are retained. Contact your institution for review and next steps.</p></section>
+</main>
+<dialog id="exam-interruption" aria-labelledby="interruption-title"><h2 id="interruption-title">Return to your examination</h2><p id="interruption-detail" class="hint">Answers are locked while monitoring requirements are not met. The timer continues.</p><button id="restore-exam" class="primary" type="button">Restore camera and fullscreen</button><p class="hint">An unresolved monitoring interruption closes the attempt after 15 seconds; a lost connection closes it after 30 seconds.</p></dialog>
+</body></html>

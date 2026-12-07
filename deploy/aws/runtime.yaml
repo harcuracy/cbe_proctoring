@@ -1,0 +1,405 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Floor9 website and AI API with private ECS/data services and one CloudFront HTTPS URL.
+Parameters:
+  ProjectName:
+    Type: String
+    Default: ai-proctor-staging
+    AllowedPattern: '[a-z][a-z0-9-]{2,25}'
+  RuntimeSecretArn:
+    Type: String
+    Description: Secret JSON containing PROCTOR_API_KEY, DATA_ENCRYPTION_KEYS, OPENAI_API_KEY, VLM_ENABLED and EXAM_GENERATION_ENABLED.
+  Stage:
+    Type: String
+    Default: staging
+    AllowedValues: [staging, production]
+  ReleaseApproved:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  ModelLicenseApproved:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  FrontendOrigin:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|https://[^/, ]+$'
+    Description: Teammate frontend HTTPS origin; leave blank until it exists.
+  DatabaseClass:
+    Type: String
+    Default: db.t4g.micro
+  CacheClass:
+    Type: String
+    Default: cache.t4g.micro
+Conditions:
+  Production: !Equals [!Ref Stage, production]
+  HasFrontend: !Not [!Equals [!Ref FrontendOrigin, '']]
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.42.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref InternetGateway}
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.42.0.0/24, AvailabilityZone: !Select [0, !GetAZs '']}
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.42.1.0/24, AvailabilityZone: !Select [1, !GetAZs '']}
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.42.10.0/24, AvailabilityZone: !Select [0, !GetAZs '']}
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.42.11.0/24, AvailabilityZone: !Select [1, !GetAZs '']}
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  InternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: {RouteTableId: !Ref PublicRoutes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref InternetGateway}
+  PublicAssociationA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PublicRoutes}
+  PublicAssociationB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRoutes}
+  NatAddress:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties: {Domain: vpc}
+  Nat:
+    Type: AWS::EC2::NatGateway
+    Properties: {AllocationId: !GetAtt NatAddress.AllocationId, SubnetId: !Ref PublicSubnetA}
+  PrivateRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  NatRoute:
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref PrivateRoutes, DestinationCidrBlock: 0.0.0.0/0, NatGatewayId: !Ref Nat}
+  PrivateAssociationA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnetA, RouteTableId: !Ref PrivateRoutes}
+  PrivateAssociationB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnetB, RouteTableId: !Ref PrivateRoutes}
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: {GroupDescription: Private AI PostgreSQL, VpcId: !Ref Vpc}
+  CacheSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: {GroupDescription: Private AI Redis-compatible cache, VpcId: !Ref Vpc}
+  EvidenceSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: {GroupDescription: Private AI evidence filesystem, VpcId: !Ref Vpc}
+  TaskSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: AI Fargate tasks without public IPs
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, DestinationSecurityGroupId: !Ref DatabaseSecurityGroup}
+        - {IpProtocol: tcp, FromPort: 6379, ToPort: 6379, DestinationSecurityGroupId: !Ref CacheSecurityGroup}
+        - {IpProtocol: tcp, FromPort: 2049, ToPort: 2049, DestinationSecurityGroupId: !Ref EvidenceSecurityGroup}
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Internal ALB reached by CloudFront VPC origin ENIs
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 10.42.0.0/16}
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, DestinationSecurityGroupId: !Ref TaskSecurityGroup}
+        - {IpProtocol: tcp, FromPort: 8000, ToPort: 8000, DestinationSecurityGroupId: !Ref TaskSecurityGroup}
+  WebIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref TaskSecurityGroup, IpProtocol: tcp, FromPort: 80, ToPort: 80, SourceSecurityGroupId: !Ref AlbSecurityGroup}
+  TaskIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref TaskSecurityGroup, IpProtocol: tcp, FromPort: 8000, ToPort: 8000, SourceSecurityGroupId: !Ref AlbSecurityGroup}
+  DatabaseIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref TaskSecurityGroup}
+  CacheIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref CacheSecurityGroup, IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref TaskSecurityGroup}
+  EvidenceIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref EvidenceSecurityGroup, IpProtocol: tcp, FromPort: 2049, ToPort: 2049, SourceSecurityGroupId: !Ref TaskSecurityGroup}
+  DatabasePassword:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: AI database password; rotate together with RDS and connection secret
+      GenerateSecretString: {SecretStringTemplate: '{"username":"proctor"}', GenerateStringKey: password, PasswordLength: 40, ExcludePunctuation: true}
+  DatabaseSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties: {DBSubnetGroupDescription: Private AI database, SubnetIds: [!Ref PrivateSubnetA, !Ref PrivateSubnetB]}
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      DBName: proctoring
+      DBInstanceClass: !Ref DatabaseClass
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      MasterUsername: proctor
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${DatabasePassword}:SecretString:password}}'
+      DBSubnetGroupName: !Ref DatabaseSubnets
+      VPCSecurityGroups: [!Ref DatabaseSecurityGroup]
+      PubliclyAccessible: false
+      MultiAZ: !If [Production, true, false]
+      BackupRetentionPeriod: 7
+      DeletionProtection: true
+      CopyTagsToSnapshot: true
+  CachePassword:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      GenerateSecretString: {SecretStringTemplate: '{}', GenerateStringKey: password, PasswordLength: 40, ExcludePunctuation: true}
+  CacheSubnets:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties: {Description: Private AI cache, SubnetIds: [!Ref PrivateSubnetA, !Ref PrivateSubnetB]}
+  Cache:
+    Type: AWS::ElastiCache::ReplicationGroup
+    Properties:
+      ReplicationGroupDescription: AI event fanout and rate limits
+      Engine: valkey
+      CacheNodeType: !Ref CacheClass
+      NumCacheClusters: !If [Production, 2, 1]
+      AutomaticFailoverEnabled: !If [Production, true, false]
+      MultiAZEnabled: !If [Production, true, false]
+      AtRestEncryptionEnabled: true
+      TransitEncryptionEnabled: true
+      AuthToken: !Sub '{{resolve:secretsmanager:${CachePassword}:SecretString:password}}'
+      CacheSubnetGroupName: !Ref CacheSubnets
+      SecurityGroupIds: [!Ref CacheSecurityGroup]
+      SnapshotRetentionLimit: 1
+  ConnectionsSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Server-only TLS database and cache connection URLs
+      SecretString: !Sub >-
+        {"DATABASE_URL":"postgresql://proctor:{{resolve:secretsmanager:${DatabasePassword}:SecretString:password}}@${Database.Endpoint.Address}:5432/proctoring?sslmode=require","REDIS_URL":"rediss://:{{resolve:secretsmanager:${CachePassword}:SecretString:password}}@${Cache.PrimaryEndPoint.Address}:6379/0"}
+  Evidence:
+    Type: AWS::EFS::FileSystem
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Encrypted: true
+      BackupPolicy: {Status: ENABLED}
+      FileSystemPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 'elasticfilesystem:Client*'
+            Resource: '*'
+            Condition: {Bool: {aws:SecureTransport: 'false'}}
+  EvidenceMountA:
+    Type: AWS::EFS::MountTarget
+    Properties: {FileSystemId: !Ref Evidence, SubnetId: !Ref PrivateSubnetA, SecurityGroups: [!Ref EvidenceSecurityGroup]}
+  EvidenceMountB:
+    Type: AWS::EFS::MountTarget
+    Properties: {FileSystemId: !Ref Evidence, SubnetId: !Ref PrivateSubnetB, SecurityGroups: [!Ref EvidenceSecurityGroup]}
+  EvidenceAccessPoint:
+    Type: AWS::EFS::AccessPoint
+    Properties:
+      FileSystemId: !Ref Evidence
+      PosixUser: {Uid: '10001', Gid: '10001'}
+      RootDirectory:
+        Path: /proctor
+        CreationInfo: {OwnerUid: '10001', OwnerGid: '10001', Permissions: '0700'}
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: {LogGroupName: !Sub '/ecs/${ProjectName}', RetentionInDays: 30}
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${ProjectName}-execution'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: PullImageAndLoadConfiguration
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: 'ecr:GetAuthorizationToken', Resource: '*'}
+              - Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:GetDownloadUrlForLayer, ecr:BatchGetImage]
+                Resource: !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${ProjectName}'
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt LogGroup.Arn
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: [!Ref RuntimeSecretArn, !Ref ConnectionsSecret]
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${ProjectName}-task'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: EvidenceAccessOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [elasticfilesystem:ClientMount, elasticfilesystem:ClientWrite]
+                Resource: !GetAtt Evidence.Arn
+                Condition: {StringEquals: {elasticfilesystem:AccessPointArn: !GetAtt EvidenceAccessPoint.Arn}}
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Ref ProjectName
+      ClusterSettings: [{Name: containerInsights, Value: enabled}]
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internal
+      Type: application
+      Subnets: [!Ref PrivateSubnetA, !Ref PrivateSubnetB]
+      SecurityGroups: [!Ref AlbSecurityGroup]
+      LoadBalancerAttributes: [{Key: idle_timeout.timeout_seconds, Value: '120'}]
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref Vpc
+      TargetType: ip
+      Port: 8000
+      Protocol: HTTP
+      HealthCheckPath: /health/ready
+      HealthCheckIntervalSeconds: 30
+      HealthCheckTimeoutSeconds: 10
+      HealthyThresholdCount: 2
+      TargetGroupAttributes: [{Key: deregistration_delay.timeout_seconds, Value: '30'}]
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref TargetGroup}]
+  WebTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref Vpc
+      TargetType: ip
+      Port: 80
+      Protocol: HTTP
+      HealthCheckPath: /index.html
+      HealthCheckIntervalSeconds: 30
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 2
+      TargetGroupAttributes: [{Key: deregistration_delay.timeout_seconds, Value: '30'}]
+  WebRoutes:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref Listener
+      Priority: 10
+      Conditions:
+        - Field: path-pattern
+          PathPatternConfig:
+            Values: ['/', '/index.html', '/exam.html', '/assets/*', '/monitor-assets/*']
+      Actions: [{Type: forward, TargetGroupArn: !Ref WebTargetGroup}]
+  VpcOrigin:
+    Type: AWS::CloudFront::VpcOrigin
+    DependsOn: [GatewayAttachment, Listener]
+    Properties:
+      VpcOriginEndpointConfig:
+        Arn: !Ref LoadBalancer
+        Name: !Ref ProjectName
+        HTTPPort: 80
+        HTTPSPort: 443
+        OriginProtocolPolicy: http-only
+  NoCache:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub '${ProjectName}-no-cache'
+        DefaultTTL: 0
+        MinTTL: 0
+        MaxTTL: 0
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: false
+          CookiesConfig: {CookieBehavior: none}
+          HeadersConfig: {HeaderBehavior: none}
+          QueryStringsConfig: {QueryStringBehavior: none}
+  ForwardRequests:
+    Type: AWS::CloudFront::OriginRequestPolicy
+    Properties:
+      OriginRequestPolicyConfig:
+        Name: !Sub '${ProjectName}-forward-api'
+        CookiesConfig: {CookieBehavior: all}
+        HeadersConfig: {HeaderBehavior: allViewer}
+        QueryStringsConfig: {QueryStringBehavior: all}
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub '${ProjectName} website, AI API and WebSockets'
+        HttpVersion: http2
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        ViewerCertificate: {CloudFrontDefaultCertificate: true}
+        Origins:
+          - Id: private-ai
+            DomainName: !GetAtt LoadBalancer.DNSName
+            VpcOriginConfig: {VpcOriginId: !GetAtt VpcOrigin.Id, OriginReadTimeout: 60}
+        DefaultCacheBehavior:
+          TargetOriginId: private-ai
+          ViewerProtocolPolicy: https-only
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          CachedMethods: [GET, HEAD]
+          CachePolicyId: !Ref NoCache
+          OriginRequestPolicyId: !Ref ForwardRequests
+        CustomErrorResponses:
+          - {ErrorCode: 403, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 404, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 500, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 502, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 503, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 504, ErrorCachingMinTTL: 0}
+Outputs:
+  ProjectName: {Value: !Ref ProjectName}
+  Cluster: {Value: !Ref Cluster}
+  Subnets: {Value: !Join [',', [!Ref PrivateSubnetA, !Ref PrivateSubnetB]]}
+  SecurityGroup: {Value: !Ref TaskSecurityGroup}
+  TargetGroup: {Value: !Ref TargetGroup}
+  WebTargetGroup: {Value: !Ref WebTargetGroup}
+  ExecutionRole: {Value: !GetAtt ExecutionRole.Arn}
+  TaskRole: {Value: !GetAtt TaskRole.Arn}
+  EvidenceFileSystem: {Value: !Ref Evidence}
+  EvidenceAccessPoint: {Value: !Ref EvidenceAccessPoint}
+  LogGroup: {Value: !Ref LogGroup}
+  ConnectionsSecret: {Value: !Ref ConnectionsSecret}
+  RuntimeSecret: {Value: !Ref RuntimeSecretArn}
+  ApiUrl: {Value: !Sub 'https://${Distribution.DomainName}'}
+  WebsiteUrl: {Value: !Sub 'https://${Distribution.DomainName}'}
+  AllowedHosts: {Value: !Sub '${Distribution.DomainName},127.0.0.1,localhost'}
+  CorsOrigins:
+    Value: !If [HasFrontend, !Sub 'https://${Distribution.DomainName},${FrontendOrigin}', !Sub 'https://${Distribution.DomainName}']
+  AppEnvironment: {Value: !If [Production, production, development]}
+  ReleaseApproved: {Value: !Ref ReleaseApproved}
+  ModelLicenseApproved: {Value: !Ref ModelLicenseApproved}

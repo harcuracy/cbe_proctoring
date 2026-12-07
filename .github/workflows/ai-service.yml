@@ -1,0 +1,152 @@
+name: Floor9 website and API deployment
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-service-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Check infrastructure templates
+        run: |
+          python -m pip install cfn-lint
+          cfn-lint deploy/aws/bootstrap.yaml deploy/aws/runtime.yaml
+      - name: Check workflow syntax
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Check and build frontend
+        run: |
+          npm run check
+          npm run test:frontend
+          npm run build
+      - name: Test deployment orchestration
+        run: python -m unittest discover -s deploy/aws/tests -v
+
+  image:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build Linux CPU image
+        run: docker build --tag "ai-proctor:${GITHUB_SHA}" backend
+      - name: Build website image
+        run: docker build --file frontend/Dockerfile --tag "floor9-web:${GITHUB_SHA}" .
+      - name: Check website container and monitoring assets
+        run: python deploy/aws/check_web_image.py --image "floor9-web:${GITHUB_SHA}"
+      - name: Run isolated regressions inside the deployable image
+        run: |
+          mkdir -p ci-artifacts
+          chmod 777 ci-artifacts
+          docker run --rm \
+            -e VLM_ENABLED=false -e ENVIRONMENT=development \
+            -v "$PWD/backend/tests:/service/tests:ro" \
+            -v "$PWD/frontend:/frontend:ro" \
+            -v "$PWD/ci-artifacts:/checks" \
+            "ai-proctor:${GITHUB_SHA}" \
+            python scripts/check_readiness.py --output /checks/readiness.json
+      - name: Check model loading and CPU runtime
+        run: |
+          docker run --rm --entrypoint python "ai-proctor:${GITHUB_SHA}" -c \
+            "import torch; from app.object_detection import _get_model; assert torch.version.cuda is None; assert _get_model() is not None"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: ai-service-checks
+          path: ci-artifacts/readiness.json
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+      - name: Export the tested website and API images
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_DEPLOY_ENABLED == 'true'
+        run: docker save "ai-proctor:${GITHUB_SHA}" "floor9-web:${GITHUB_SHA}" | gzip > ai-image.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_DEPLOY_ENABLED == 'true'
+        with:
+          name: ai-service-image
+          path: ai-image.tar.gz
+          retention-days: 1
+          compression-level: 0
+          overwrite: true
+
+  deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_DEPLOY_ENABLED == 'true'
+    environment: aws-staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      AWS_STACK_NAME: ${{ vars.AWS_STACK_NAME }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Validate deployment variables
+        run: |
+          for name in AWS_REGION AWS_ROLE_ARN ECR_REPOSITORY AWS_STACK_NAME; do
+            if [ -z "${!name}" ]; then echo "Missing GitHub variable: $name"; exit 1; fi
+          done
+      - uses: aws-actions/configure-aws-credentials@cabfdba3510de1431bac9dba27511d97497fc100 # v5
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: ai-service-${{ github.run_id }}
+      - name: Download tested image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --name ai-service-image --dir .
+      - name: Publish tested images to ECR
+        id: publish
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          docker load --input ai-image.tar.gz
+          tag="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          image="$registry/$ECR_REPOSITORY:$tag"
+          docker tag "ai-proctor:$GITHUB_SHA" "$image"
+          docker push "$image"
+          digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+          echo "image=$registry/$ECR_REPOSITORY@$digest" >> "$GITHUB_OUTPUT"
+          web_tag="web-$tag"
+          web_image="$registry/$ECR_REPOSITORY:$web_tag"
+          docker tag "floor9-web:$GITHUB_SHA" "$web_image"
+          docker push "$web_image"
+          web_digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$web_tag" --query 'imageDetails[0].imageDigest' --output text)
+          echo "web_image=$registry/$ECR_REPOSITORY@$web_digest" >> "$GITHUB_OUTPUT"
+      - name: Migrate and deploy website and API
+        env:
+          DEPLOY_IMAGE: ${{ steps.publish.outputs.image }}
+          DEPLOY_WEB_IMAGE: ${{ steps.publish.outputs.web_image }}
+        run: python deploy/aws/deploy_service.py --stack "$AWS_STACK_NAME" --region "$AWS_REGION" --image "$DEPLOY_IMAGE" --web-image "$DEPLOY_WEB_IMAGE"

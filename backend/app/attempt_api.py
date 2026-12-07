@@ -1,0 +1,413 @@
+"""Scoped learner delivery with explicit administrator-configured monitoring policy.
+
+Browser reports are untrusted telemetry. A policy stop locks an attempt for
+review; it never declares misconduct or automatically grades a candidate.
+"""
+from datetime import datetime, timedelta, timezone
+import json
+import secrets
+from typing import Annotated, Literal
+import uuid
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import Field
+from sqlalchemy import and_, or_
+from sqlalchemy.orm import Session
+
+from app.access_control import Principal, authorize, digest
+from app.api_models import UTCModel
+from app.database import get_db
+from app.data_models import CourseExamAttempt, ExamAttemptSignal, ProctorEvent, ProctorSession, StoredCourseExam
+from app.exam_api import require_admin
+from app.exam_generation import CandidateExam, CourseId, StrictModel
+from app.knowledge_api import opened, sealed
+from app.request_limits import allowed
+from app.session_api import _audit, _finish
+
+router = APIRouter(prefix="/exam-attempts", tags=["Controlled Exam Delivery"])
+ClientId = Annotated[str, Field(pattern=r"^[a-f0-9-]{36}$")]
+
+
+def now():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class ExamPolicy(StrictModel):
+    voice_monitoring: bool = True
+    voice_warning_limit: Annotated[int, Field(ge=1, le=20)] = 3
+    end_on_voice_limit: bool = True
+    focus_warning_limit: Annotated[int, Field(ge=1, le=20)] = 3
+    focus_monitoring: bool = True
+    end_on_focus_limit: bool = True
+    head_turn_monitoring: bool = False
+    gaze_away_monitoring: bool = False
+    voice_warning_points: Annotated[int, Field(ge=0, le=1000)] = 0
+    focus_warning_points: Annotated[int, Field(ge=0, le=1000)] = 0
+    head_turn_warning_points: Annotated[int, Field(ge=0, le=1000)] = 5
+    gaze_away_warning_points: Annotated[int, Field(ge=0, le=1000)] = 3
+    visual_sustain_seconds: Annotated[int, Field(ge=3, le=30)] = 6
+    visual_cooldown_seconds: Annotated[int, Field(ge=10, le=300)] = 30
+    score_limit_enabled: bool = False
+    violation_score_limit: Annotated[int, Field(ge=1, le=10000)] = 20
+    score_limit_action: Literal["stop", "submit"] = "submit"
+
+
+class IssueAttempt(StrictModel):
+    exam_id: CourseId
+    candidate_name: Annotated[str, Field(min_length=1, max_length=128)]
+    privacy_notice_version: CourseId
+    lawful_basis_reference: Annotated[str, Field(min_length=3, max_length=255)]
+    policy: ExamPolicy = Field(default_factory=ExamPolicy)
+
+
+class MonitorState(StrictModel):
+    client_id: ClientId
+    desktop: bool
+    camera: bool
+    microphone: bool
+    fullscreen: bool
+    visible: bool
+    voice_monitor_ready: bool
+
+
+class AttemptAnswers(StrictModel):
+    client_id: ClientId
+    answer_revision: Annotated[int, Field(ge=1)]
+    answers: Annotated[dict[CourseId, int | Annotated[str, Field(max_length=12000)]], Field(max_length=20)]
+
+
+class AttemptSignal(StrictModel):
+    client_id: ClientId
+    event_id: ClientId
+    kind: Literal["voice_activity", "attention_lost", "attention_restored"]
+
+
+class AttemptState(UTCModel):
+    attempt_id: str
+    session_id: int | None
+    candidate_id: str
+    title: str
+    duration_minutes: int
+    question_count: int
+    status: str
+    ended_reason: str | None
+    server_time: datetime
+    setup_deadline: datetime
+    deadline: datetime | None
+    policy: ExamPolicy
+    voice_warnings: int
+    focus_warnings: int
+    head_turn_warnings: int
+    gaze_away_warnings: int
+    violation_score: int
+    latest_policy_warning: str | None
+    answer_revision: int
+    answers: dict
+    exam: CandidateExam | None
+
+
+def exam_for(db, attempt):
+    return CandidateExam.model_validate(opened(db.get(StoredCourseExam, attempt.exam_id).payload_encrypted)["assignment"]["exam"])
+
+
+def state(db, attempt):
+    exam = exam_for(db, attempt)
+    return AttemptState(attempt_id=attempt.id, session_id=attempt.session_id, candidate_id=attempt.candidate_id,
+        title=exam.title, duration_minutes=exam.duration_minutes, question_count=len(exam.questions), status=attempt.status,
+        ended_reason=attempt.ended_reason, server_time=now(), setup_deadline=attempt.setup_deadline, deadline=attempt.deadline,
+        policy=ExamPolicy.model_validate_json(attempt.policy_json), voice_warnings=attempt.voice_warnings,
+        focus_warnings=attempt.focus_warnings, answer_revision=attempt.answer_revision, answers=opened(attempt.answers_encrypted),
+        head_turn_warnings=attempt.head_turn_warnings, gaze_away_warnings=attempt.gaze_away_warnings,
+        violation_score=attempt.violation_score, latest_policy_warning=json.loads(attempt.visual_state_json).get("latest_warning"),
+        exam=exam if attempt.client_id else None)
+
+
+def close(db, attempt, session, reason, status="policy_stopped", *, commit=True):
+    attempt.status, attempt.ended_reason = status, reason
+    if session.status == "active":
+        session.status, session.ended_at = "completed", now()
+    if status == "policy_stopped" or reason == "violation_score_limit":
+        session.review_required = True
+    session.latest_event = "Exam attempt closed: " + reason
+    _audit(db, Principal(session.organization_id, "system", "exam-policy"), "exam_attempt_closed", session.id,
+           attempt_id=attempt.id, reason=reason, status=status)
+    if commit:
+        _finish(db, session)
+
+
+def record_policy_warning(db, attempt, session, policy, kind, current):
+    counters = {"voice": "voice_warnings", "focus": "focus_warnings",
+                "head_turn": "head_turn_warnings", "gaze_away": "gaze_away_warnings"}
+    descriptions = {"voice": "Speech activity was reported. Please follow the exam's speaking rules.",
+                    "focus": "The exam view was left. Please return to fullscreen.",
+                    "head_turn": "A sustained sideways head turn was detected. Please face your exam screen.",
+                    "gaze_away": "Sustained gaze away from the camera was estimated. Please check your screen position."}
+    field = counters[kind]
+    setattr(attempt, field, getattr(attempt, field) + 1)
+    points = getattr(policy, kind + "_warning_points")
+    attempt.violation_score += points
+    message = descriptions[kind] + f" Policy points: +{points}; total {attempt.violation_score}."
+    temporal = json.loads(attempt.visual_state_json)
+    temporal["latest_warning"] = message
+    attempt.visual_state_json = json.dumps(temporal)
+    session.latest_event = "Exam policy warning: " + kind
+    # Exam policy points are separate from academic marks and the review-risk score.
+    db.add(ProctorEvent(session_id=session.id, event_type="observation_exam_policy_" + kind,
+        description=message, points=0, created_at=current))
+    _audit(db, Principal(session.organization_id, "system", "exam-policy"), "exam_policy_warning", session.id,
+        attempt_id=attempt.id, kind=kind, policy_points=points, total_policy_points=attempt.violation_score)
+    return message
+
+
+def apply_policy_limits(db, attempt, session, policy, *, commit=True):
+    if policy.score_limit_enabled and attempt.violation_score >= policy.violation_score_limit:
+        close(db, attempt, session, "violation_score_limit",
+              "submitted" if policy.score_limit_action == "submit" else "policy_stopped", commit=commit)
+        return True
+    if policy.voice_monitoring and attempt.voice_warnings >= policy.voice_warning_limit:
+        session.review_required = True
+        if policy.end_on_voice_limit:
+            close(db, attempt, session, "voice_warning_limit", commit=commit)
+            return True
+    if policy.focus_monitoring and policy.end_on_focus_limit and attempt.focus_warnings >= policy.focus_warning_limit:
+        close(db, attempt, session, "focus_warning_limit", commit=commit)
+        return True
+    return False
+
+
+def camera_policy(db, session, analysis, current):
+    """Temporal observations, never a concentration/intent assessment. Caller commits."""
+    attempt = db.query(CourseExamAttempt).filter_by(session_id=session.id).first()
+    if not attempt or attempt.status != "active":
+        return None
+    if current >= attempt.deadline:
+        close(db, attempt, session, "deadline_reached", "timed_out", commit=False)
+        return None
+    policy = ExamPolicy.model_validate_json(attempt.policy_json)
+    temporal = json.loads(attempt.visual_state_json)
+    timestamp = current.replace(tzinfo=timezone.utc).timestamp()
+    valid = analysis["face_count"] == 1 and not analysis.get("camera_obstructed")
+    head = analysis.get("head_status")
+    conditions = {
+        "head_turn": policy.head_turn_monitoring and valid and head in ("Looking Left", "Looking Right"),
+        # Do not double count one orientation, or penalize downward writing posture.
+        "gaze_away": policy.gaze_away_monitoring and valid and head == "Straight" and analysis.get("eye_status") == "Looking Away",
+    }
+    counted = None
+    for kind, observed in conditions.items():
+        tracking = temporal.get(kind, {})
+        previous = tracking.get("last")
+        if previous is not None and timestamp <= previous:
+            continue
+        if not observed:
+            tracking.pop("since", None)
+        else:
+            if previous is None or timestamp - previous > 8 or "since" not in tracking:
+                tracking["since"] = timestamp
+            if (timestamp - tracking["since"] >= policy.visual_sustain_seconds
+                and timestamp - tracking.get("last_count", float("-inf")) >= policy.visual_cooldown_seconds):
+                tracking["last_count"], tracking["since"] = timestamp, timestamp
+                counted = kind
+        tracking["last"] = timestamp
+        temporal[kind] = tracking
+    attempt.visual_state_json = json.dumps(temporal)
+    if counted:
+        message = record_policy_warning(db, attempt, session, policy, counted, current)
+        apply_policy_limits(db, attempt, session, policy, commit=False)
+        return message
+    return None
+
+
+def refresh(db, attempt, session):
+    if attempt.status not in ("ready", "active"):
+        return
+    current = now()
+    if session.status != "active":
+        close(db, attempt, session, "proctor_session_ended")
+    elif attempt.status == "ready" and current >= attempt.setup_deadline:
+        close(db, attempt, session, "setup_expired", "expired")
+    elif attempt.status == "active":
+        if current >= attempt.deadline:
+            close(db, attempt, session, "deadline_reached", "timed_out")
+        elif not attempt.last_monitor_at or current - attempt.last_monitor_at > timedelta(seconds=30):
+            close(db, attempt, session, "monitoring_disconnected")
+        elif attempt.unhealthy_since and current - attempt.unhealthy_since >= timedelta(seconds=15):
+            close(db, attempt, session, "monitoring_requirements_lost")
+
+
+def load(db, attempt_id, api_key, token):
+    attempt = db.query(CourseExamAttempt).filter_by(id=attempt_id).first()
+    if not attempt or attempt.session_id is None:
+        raise HTTPException(404, "Exam attempt not found")
+    session = db.query(ProctorSession).filter_by(id=attempt.session_id).with_for_update().first()
+    authorize(session, api_key, token)
+    db.refresh(attempt, with_for_update=True)
+    refresh(db, attempt, session)
+    return attempt, session
+
+
+def client(attempt, client_id):
+    if attempt.client_id != client_id:
+        raise HTTPException(409, "This attempt belongs to another browser session. Return to the original exam window")
+
+
+def healthy(payload, policy):
+    return all((payload.desktop, payload.camera, payload.microphone, payload.fullscreen, payload.visible,
+                payload.voice_monitor_ready or not policy.voice_monitoring))
+
+
+@router.post("", status_code=201)
+def issue(payload: IssueAttempt, principal=Depends(require_admin), db: Session = Depends(get_db)):
+    stored = db.query(StoredCourseExam).filter_by(exam_id=payload.exam_id, organization_id=principal.organization_id).first()
+    if not stored:
+        raise HTTPException(404, "Saved exam not found")
+    if db.query(CourseExamAttempt).filter_by(exam_id=stored.exam_id).first():
+        raise HTTPException(409, "This saved exam has already been issued. Generate a fresh exam for a retake")
+    exam = CandidateExam.model_validate(opened(stored.payload_encrypted)["assignment"]["exam"])
+    current, token = now(), secrets.token_urlsafe(32)
+    session = ProctorSession(organization_id=principal.organization_id, candidate_id=exam.candidate_id,
+        candidate_name=payload.candidate_name, external_exam_id=exam.exam_id, session_token=digest(token),
+        token_expires_at=current + timedelta(minutes=exam.duration_minutes + 75), started_at=current,
+        last_heartbeat_at=current, privacy_notice_version=payload.privacy_notice_version,
+        lawful_basis_reference=payload.lawful_basis_reference,
+        custom_scoring_json=json.dumps({"shared_exam_room": False, "movement_reminder_enabled": False}))
+    db.add(session); db.flush()
+    attempt = CourseExamAttempt(id=uuid.uuid4().hex, session_id=session.id, exam_id=exam.exam_id,
+        organization_id=principal.organization_id, candidate_id=exam.candidate_id, status="ready",
+        policy_json=payload.policy.model_dump_json(), answers_encrypted=sealed({}), setup_deadline=current + timedelta(minutes=15))
+    db.add(attempt)
+    _audit(db, principal, "exam_attempt_issued", session.id, attempt_id=attempt.id, policy=payload.policy.model_dump())
+    db.commit()
+    return {"attempt_id": attempt.id, "session_id": session.id, "session_token": token,
+            "candidate_id": exam.candidate_id, "candidate_url": "/exam.html", "setup_deadline": attempt.setup_deadline.isoformat() + "Z"}
+
+
+@router.get("/{attempt_id}", response_model=AttemptState)
+def get_attempt(attempt_id: str, db: Session = Depends(get_db), x_api_key: str | None = Header(None), x_session_token: str | None = Header(None)):
+    if x_api_key is not None:
+        principal = authorize(None, x_api_key, None, admin=True)
+        archived = db.query(CourseExamAttempt).filter_by(id=attempt_id, organization_id=principal.organization_id).first()
+        if archived and archived.session_id is None:
+            return state(db, archived)
+    attempt, _ = load(db, attempt_id, x_api_key, x_session_token)
+    return state(db, attempt)
+
+
+@router.post("/{attempt_id}/start", response_model=AttemptState)
+def start(payload: MonitorState, attempt_id: str, request: Request, db: Session = Depends(get_db), x_session_token: str | None = Header(None)):
+    attempt, session = load(db, attempt_id, None, x_session_token)
+    if attempt.status != "ready":
+        client(attempt, payload.client_id)
+        return state(db, attempt)
+    ua = request.headers.get("user-agent", "").lower()
+    if any(name in ua for name in ("android", "iphone", "ipad", "ipod", "mobile")) or not healthy(payload, ExamPolicy.model_validate_json(attempt.policy_json)):
+        raise HTTPException(422, "Use a laptop or desktop with a working camera, microphone and active fullscreen monitoring")
+    if not session.last_frame_at or now() - session.last_frame_at > timedelta(seconds=30) or session.face_count != 1:
+        raise HTTPException(422, "Run the camera check with exactly one visible face before starting")
+    attempt.client_id, attempt.status = payload.client_id, "active"
+    attempt.deadline = now() + timedelta(minutes=exam_for(db, attempt).duration_minutes)
+    attempt.last_monitor_at = now()
+    _audit(db, Principal(session.organization_id, "candidate", f"candidate:{session.id}"), "exam_attempt_started", session.id, attempt_id=attempt.id)
+    db.commit()
+    return state(db, attempt)
+
+
+@router.post("/{attempt_id}/heartbeat", response_model=AttemptState)
+def heartbeat(payload: MonitorState, attempt_id: str, db: Session = Depends(get_db), x_session_token: str | None = Header(None)):
+    attempt, session = load(db, attempt_id, None, x_session_token)
+    client(attempt, payload.client_id)
+    if attempt.status == "active":
+        attempt.last_monitor_at = session.last_heartbeat_at = now()
+        if healthy(payload, ExamPolicy.model_validate_json(attempt.policy_json)) and session.last_frame_at and now() - session.last_frame_at <= timedelta(seconds=30):
+            attempt.unhealthy_since = None
+        elif not attempt.unhealthy_since:
+            attempt.unhealthy_since = now()
+        db.commit()
+    return state(db, attempt)
+
+
+@router.post("/{attempt_id}/signals", response_model=AttemptState)
+def signal(payload: AttemptSignal, attempt_id: str, db: Session = Depends(get_db), x_session_token: str | None = Header(None)):
+    attempt, session = load(db, attempt_id, None, x_session_token)
+    client(attempt, payload.client_id)
+    if attempt.status != "active" or db.query(ExamAttemptSignal).filter_by(id=payload.event_id, attempt_id=attempt.id).first():
+        return state(db, attempt)
+    if not allowed("exam-signals:" + attempt.id, 60):
+        raise HTTPException(429, "Monitoring signal rate limit exceeded")
+    policy = ExamPolicy.model_validate_json(attempt.policy_json)
+    db.add(ExamAttemptSignal(id=payload.event_id, attempt_id=attempt.id))
+    counted = False
+    kind = None
+    if payload.kind == "voice_activity" and policy.voice_monitoring and (not attempt.last_voice_at or now() - attempt.last_voice_at >= timedelta(seconds=5)):
+        kind = "voice"
+        attempt.last_voice_at, counted = now(), True
+    elif payload.kind == "attention_lost" and policy.focus_monitoring and not attempt.focus_away:
+        kind = "focus"
+        attempt.focus_away, counted = True, True
+    elif payload.kind == "attention_restored":
+        attempt.focus_away = False
+    if counted:
+        record_policy_warning(db, attempt, session, policy, kind, now())
+    if apply_policy_limits(db, attempt, session, policy):
+        pass
+    elif counted:
+        _finish(db, session)
+    else:
+        db.commit()
+    return state(db, attempt)
+
+
+def save(db, attempt, payload):
+    session = db.get(ProctorSession, attempt.session_id)
+    if (attempt.unhealthy_since or not attempt.last_monitor_at or now() - attempt.last_monitor_at > timedelta(seconds=15)
+            or not session.last_frame_at or now() - session.last_frame_at > timedelta(seconds=30)):
+        raise HTTPException(409, "Restore camera, microphone, focus and fullscreen monitoring before saving answers")
+    if payload.answer_revision != attempt.answer_revision:
+        raise HTTPException(409, "Answers changed; refresh the current attempt before retrying")
+    questions = {question.question_id: question for question in exam_for(db, attempt).questions}
+    if set(payload.answers) - set(questions):
+        raise HTTPException(422, "Unknown question ID")
+    for key, value in payload.answers.items():
+        if questions[key].question_type == "objective":
+            if type(value) is not int or not 0 <= value <= 3:
+                raise HTTPException(422, "Objective answers require an option index from 0 to 3")
+        elif not isinstance(value, str):
+            raise HTTPException(422, "Written and coding answers require text")
+    attempt.answers_encrypted, attempt.answer_revision = sealed(payload.answers), attempt.answer_revision + 1
+
+
+@router.put("/{attempt_id}/answers", response_model=AttemptState)
+def answers(payload: AttemptAnswers, attempt_id: str, db: Session = Depends(get_db), x_session_token: str | None = Header(None)):
+    attempt, _ = load(db, attempt_id, None, x_session_token)
+    client(attempt, payload.client_id)
+    if attempt.status == "active":
+        save(db, attempt, payload)
+        db.commit()
+    return state(db, attempt)
+
+
+@router.post("/{attempt_id}/submit", response_model=AttemptState)
+def submit(payload: AttemptAnswers, attempt_id: str, db: Session = Depends(get_db), x_session_token: str | None = Header(None)):
+    attempt, session = load(db, attempt_id, None, x_session_token)
+    client(attempt, payload.client_id)
+    if attempt.status == "active":
+        save(db, attempt, payload)
+        close(db, attempt, session, "candidate_submitted", "submitted")
+    return state(db, attempt)
+
+
+def expire_attempts(db):
+    current = now()
+    rows = db.query(CourseExamAttempt).filter(CourseExamAttempt.status.in_(("ready", "active")),
+        CourseExamAttempt.session_id.is_not(None)).join(ProctorSession, ProctorSession.id == CourseExamAttempt.session_id).filter(or_(
+            ProctorSession.status != "active",
+            and_(CourseExamAttempt.status == "ready", CourseExamAttempt.setup_deadline <= current),
+            and_(CourseExamAttempt.status == "active", or_(CourseExamAttempt.deadline <= current,
+                CourseExamAttempt.last_monitor_at <= current - timedelta(seconds=30),
+                CourseExamAttempt.unhealthy_since <= current - timedelta(seconds=15)))
+        )).order_by(CourseExamAttempt.setup_deadline).limit(200).all()
+    for attempt in rows:
+        session = db.query(ProctorSession).filter_by(id=attempt.session_id).with_for_update().first()
+        if session:
+            db.refresh(attempt, with_for_update=True)
+            refresh(db, attempt, session)

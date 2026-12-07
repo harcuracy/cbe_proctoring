@@ -1,80 +1,97 @@
-# Headless AI Exam Proctoring Service
+# cbe_proctoring
 
-A lightweight, headless computer-vision and telemetry proctoring service built with **FastAPI, SQLAlchemy, OpenCV, MediaPipe FaceMesh, and YOLO26 (`yolo26n.pt`)**.
+Floor9 - Computer-Based Examination
 
-Designed to integrate into any external exam platform or LMS via REST and WebSockets, without bundling a separate frontend UI or LMS user/question management layer.
+A white and sky-blue admin workspace backed by a FastAPI AI service. Set a separate
+exam for each learner from the course material they have studied. Choose
+objective, theory, coding lab or fill-in-the-gap questions, review and edit the
+questions, save an encrypted private draft, and export the learner-facing exam.
+The backend also provides camera analysis, proctoring sessions and human review APIs.
 
----
+## Project structure
 
-## Key Capabilities
+```text
+frontend/       Browser interface, styles, API helpers and JavaScript tests
+backend/        FastAPI application, migrations, Python tests and model artifacts
+docs/           Integration contract, operations and development guide
+deploy/         AWS infrastructure, deployment scripts and deployment tests
+scripts/        Repository development launcher
+reports/        Local generated reports (ignored)
+screenshots/    UI reference images
+```
 
-- **Stateless, Thread-Safe CV Engine**: Uses MediaPipe `FaceMesh(static_image_mode=True, refine_landmarks=True)` protected by a lock so concurrent HTTP frame uploads across sessions never bleed temporal state.
-- **Database-Backed Session Isolation**: Cooldown timestamps, sustained gaze timers, and reference face embeddings are stored per `session_id` in SQLite/PostgreSQL so multiple workers or restarts remain consistent.
-- **Face Identity Verification**: Enroll a candidate via `POST /sessions/{session_id}/enroll-face` (or auto-enroll on the first straight single-face frame) and flag impersonation (`Face Identity Mismatch Detected`, `+15` points).
-- **Computer Vision Checks**:
-  - **Missing Face Detection** (`face_count == 0`): `+5` points (admin-configurable)
-  - **Multiple Faces Detection** (`face_count > 1`): `+5` points (filters out distant background invigilators using foreground face scale and differentiates standing supervisors from seated peers)
-  - **3D Head & Neck Pose Estimation (`cv2.solvePnP` + eye-axis roll)**: Computes `yaw_deg`, `pitch_deg`, and neck tilt `roll_deg` in degrees (`Looking Left/Right/Up/Down`, `Neck Tilted Left/Right`, `+2` points or `+4` points for severe turns)
-  - **Iris Gaze Tracking**: Uses MediaPipe refined iris landmarks (`468`, `473`) to compute normalized gaze ratio (`Looking Away`, `+2` points)
-  - **Context-Aware Mouth & Talking Detection (`mar`)**: Computes Mouth Aspect Ratio to detect talking while looking away or sustained talking (`+3` to `+5` points) while ignoring silent question reading (`Silent Reading`, `0` points) and standing-supervisor interactions (`0` points)
-  - **Personalized Spoken Warnings**: Tracks `concentration_status` and generates name-addressed `spoken_warning` prompts (`"<Name>, you are not concentrating..."`) spoken aloud in the browser
-  - **YOLO26 Mobile Phone Detection** (`ENABLE_PHONE_DETECTION=true`, `YOLO_MODEL=yolo26n.pt`): `+10` points (uses student-workspace ROI and person-to-phone attribution to ignore phones held by lecturers or bystanders)
-- **Admin-Configurable Scoring**: Customize all violation points and termination thresholds via `GET /sessions/scoring-config`, `PUT /sessions/scoring-config`, or per-session `PUT /sessions/{session_id}/scoring-config`.
-- **Heartbeat Gap Watchdog**: Detects stalled camera frame streams exceeding `HEARTBEAT_TIMEOUT_SECONDS` (default `15`s) both during frame uploads and via a background watchdog / `POST /sessions/check-heartbeats` (`Camera Stream Interrupted`, `+10` points).
-- **Violation Evidence Snapshots**: Saves compressed JPEG frames on visual violations under `backend/evidence/session_{id}/` and serves them via `GET /sessions/{session_id}/events/{event_id}/snapshot`.
-- **Client Telemetry Violations**:
-  - `tab_switch` (`+5` points; auto-terminates on the 3rd switch)
-  - `fullscreen_exit` (`+5` points)
-  - `focus_lost` (`+3` points)
-  - `clipboard_attempt` (`+5` points)
-- **Session Token & API Key Security**: Generates a unique `session_token` per session (`X-Session-Token` header) alongside optional global `PROCTOR_API_KEY` (`X-API-Key` header).
-- **Real-Time WebSocket Feeds**:
-  - Session-scoped feed: `WS /ws/sessions/{session_id}`
-  - Global monitor feed: `WS /ws/proctor`
+- [Frontend guide](frontend/README.md)
+- [Backend guide](backend/README.md)
+- [Where to change code](docs/DEVELOPMENT.md)
+- [API integration contract](docs/INTEGRATION.md)
+- [Operations and release checks](docs/OPERATIONS.md)
+- [AWS deployment](deploy/aws/README.md)
 
----
+## Local setup
 
-## API Endpoints
+Use Python 3.12 and Node.js 24. From the repository root on Windows:
 
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/` | Service health check |
-| `POST` | `/sessions` | Start a new proctoring session (returns `session_token`) |
-| `GET` | `/sessions` | List proctoring sessions (optional `?status=active\|completed\|terminated`) |
-| `GET` | `/sessions/scoring-config` | Get admin-configured violation point values and thresholds |
-| `PUT` | `/sessions/scoring-config` | Update global admin violation point values and thresholds |
-| `PUT` | `/sessions/{session_id}/scoring-config` | Set per-session violation point overrides |
-| `POST` | `/sessions/check-heartbeats` | Scan active sessions for camera stream timeouts |
-| `GET` | `/sessions/{session_id}` | Get session status, risk level, and recorded violation events |
-| `POST` | `/sessions/{session_id}/enroll-face` | Enroll or update candidate reference face embedding |
-| `POST` | `/sessions/{session_id}/analyze-frame` | Analyze an uploaded webcam image frame (`multipart/form-data`) |
-| `POST` | `/sessions/{session_id}/violation` | Record a browser violation (`tab_switch`, `fullscreen_exit`, `focus_lost`, `clipboard_attempt`) |
-| `GET` | `/sessions/{session_id}/events/{event_id}/snapshot` | Download JPEG evidence snapshot for a visual violation |
-| `POST` | `/sessions/{session_id}/end` | End an active session as `completed` |
-| `WS` | `/ws/sessions/{session_id}` | Live WebSocket stream for a single session |
-| `WS` | `/ws/proctor` | Live WebSocket stream across all sessions |
+```powershell
+py -3.12 -m venv backend/.venv
+.\backend\.venv\Scripts\python.exe -m pip install --require-hashes -r backend/requirements.lock
+.\backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
+.\backend\.venv\Scripts\python.exe backend/scripts/setup_local.py
+npm install
+npm run dev
+```
 
-Interactive OpenAPI / Swagger docs are served at `http://127.0.0.1:8000/docs`.
+If PowerShell blocks `npm.ps1`, use `npm.cmd` for these commands.
 
----
+On macOS/Linux, create the environment with `python3.12 -m venv backend/.venv`
+and use `backend/.venv/bin/python` in place of the Windows executable. For Linux
+CPU deployments, use `backend/requirements-linux-cpu.lock` and the installation
+instructions in the operations guide.
 
-## Local Setup & Run
+`npm run dev` starts the frontend at http://127.0.0.1:5173 and backend at
+http://127.0.0.1:8000. API documentation is at http://127.0.0.1:8000/docs.
+Use `npm run dev:backend` or `npm run dev:frontend` to start either separately.
+The backend can serve the local interface directly at
+http://127.0.0.1:8000/test-ui/ without a frontend build.
 
-```bash
+### Connect real coursework
+
+Sign in with your institution's administrator access key. Use **Coursework** to
+record studied lessons and **Exam studio** to generate grounded exams. Reopen
+originals in **Saved exams**. Demo and developer controls are excluded from the
+production UI. See [Qdrant integration](docs/COURSE_KNOWLEDGE.md) for external
+connection settings and the [frontend hosting guide](frontend/README.md).
+
+
+## Checks
+
+```powershell
+npm run check
+npm run test:frontend
+npm run build
 cd backend
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Environment variables (`backend/.env`):
+The frontend build goes to `frontend/dist/`. The backend image builds separately:
+`docker build -t floor9-backend backend`.
 
-```env
-DATABASE_URL=sqlite:///./proctoring.db
-CORS_ORIGINS=http://localhost:5173
-ENABLE_PHONE_DETECTION=true
-YOLO_MODEL=yolo26n.pt
-HEARTBEAT_TIMEOUT_SECONDS=15
-PROCTOR_API_KEY=
-```
+## Current scope
+
+The administrator application supports trusted study-scope records, external
+Qdrant retrieval, PDF indexing and persistent encrypted exam assignments with
+learner question history. Controlled learner attempts now support preflight checks,
+voice/focus limits, autosave and submission at `/exam.html`. Learner accounts,
+enrollment verification, credential delivery and grading still need platform integration.
+Administrators can record studied lessons until automated LMS sync is connected.
+Generate/review an exam, then use **Saved exams → Issue exam** to set its monitoring
+policy and obtain candidate access. See [exam delivery](docs/EXAM_DELIVERY.md).
+
+Generated exams keep marking data separate from learner questions. The private
+`.cbedraft` file is encrypted with the admin key and needs the same key to reopen;
+keep that key available before rotating it. Export learner exam contains only
+public exam data. No programming submissions are executed by this service.
+
+AI visual proctoring flags support human review. Explicit attempt policies can
+close an attempt at configured voice/focus limits or monitoring loss, without
+automatically grading or declaring misconduct. Movement observations and camera gaps add no points. See the API
+contract and operations guide for capabilities, configuration and release gates.

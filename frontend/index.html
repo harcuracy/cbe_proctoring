@@ -1,13 +1,215 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#38bdf8">
+  <meta name="description" content="Floor9 exam administration: course-grounded assessments, learner assignments and proctor review.">
+  <title>Floor9 — Exam studio</title>
+  <link rel="stylesheet" href="./src/styles/main.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v14c-4-1-6 0-9 2-3-2-5-3-9-2Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-7 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m0 10a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1" transform="translate(2 0)"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8Zm0 0v6h6M8 12h8m-8 4h6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+</svg>
+<a href="#main-content" class="skip-link">Skip to content</a>
+<aside class="app-sidebar" aria-label="Workspace navigation">
+  <a class="brand" href="#studio" aria-label="Floor9 home"><span class="brand-mark">F9</span><span>Floor9<span class="brand-sub">COMPUTER-BASED EXAMS</span></span></a>
+  <div class="workspace-switch"><span class="workspace-avatar">W</span><span>CBE workspace<small>Exam management</small></span></div>
+  <p class="nav-label">WORKSPACE</p>
+  <nav class="main-nav">
+    <a class="nav-item active" href="#studio" data-view-target="studio" aria-current="page"><svg class="icon"><use href="#i-book"/></svg>Exam studio<span class="nav-tag">AI</span></a>
+    <a class="nav-item" href="#proctoring" data-view-target="proctoring"><svg class="icon"><use href="#i-eye"/></svg>Live proctoring</a>
+    <a class="nav-item" href="#reviews" data-view-target="reviews"><svg class="icon"><use href="#i-shield"/></svg>Review center</a>
+    <a class="nav-item" href="#courses" data-view-target="courses"><svg class="icon"><use href="#i-book"/></svg>Coursework</a>
+    <a class="nav-item" href="#exams" data-view-target="exams"><svg class="icon"><use href="#i-file"/></svg>Saved exams</a>
+  </nav>
+  <div class="sidebar-bottom">
+    <button id="sign-out" class="nav-item" type="button"><svg class="icon"><use href="#i-link"/></svg>Sign out</button>
+    <div class="sidebar-footer"><span class="environment-dot"></span> ADMINISTRATION</div>
+  </div>
+</aside>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="breadcrumbs"><span>Workspace</span><span class="breadcrumb-slash">/</span><strong id="breadcrumb-page">Exam studio</strong></div>
+    <div class="top-actions"><span id="health" class="pill">Checking service</span><button class="secondary compact connection-trigger" type="button"><svg class="icon"><use href="#i-link"/></svg>Sign in</button><span class="profile-avatar" aria-label="Administrator workspace">AD</span></div>
+  </header>
+  <main id="main-content">
+    <div class="intro"><div><p id="page-eyebrow" class="eyebrow">COMPUTER-BASED EXAMINATION</p><h1 id="page-title" tabindex="-1">Exam studio</h1><p id="page-description">Set each learner’s exam from the courses they have studied.</p></div></div>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <section id="view-studio" class="app-view" aria-label="Exam studio">
+      <div class="studio-toolbar"><p><strong>Set an exam</strong><span>Course material → Exam settings → Review questions</span></p><button id="open-draft" class="secondary compact" type="button"><svg class="icon"><use href="#i-file"/></svg>Open private draft</button><input id="draft-file" type="file" accept=".cbedraft,application/json" hidden></div>
+      <div class="studio-layout">
+        <section class="panel builder-panel" aria-labelledby="exam-generation-title">
+          <div class="panel-header"><div><h2 id="exam-generation-title">New exam</h2><p class="panel-description">Select the coursework your learner has covered.</p></div><span class="pill">Course-grounded</span></div>
+          <form id="exam-generation-form">
+            <nav class="builder-steps" aria-label="Exam setup"><button id="course-step" type="button" aria-current="step"><span>1</span>Course material</button><span class="step-connector" aria-hidden="true"></span><button id="settings-step" type="button"><span>2</span>Exam settings</button></nav>
+            <div id="course-stage" class="form-section">
+              <div class="form-step"><span class="step-number">1</span><div><h3>Course material</h3><p>Retrieve from the lessons recorded as studied.</p></div></div>
+              <label>Learner ID<input id="generation-candidate-id" required maxlength="128" placeholder="Enter the platform learner ID" autocomplete="off"><span class="field-help">Loads only the courses and lessons recorded for this learner.</span></label>
+              <button id="load-studied-courses" class="secondary" type="button">Load studied courses</button>
+              <p id="studied-course-status" class="hint" role="status">Choose a learner to load their coursework.</p>
+              <div id="studied-course-list" class="course-selection"></div>
+              <label>Assessment focus <span class="hint">Optional</span><textarea id="generation-focus" rows="2" maxlength="600" placeholder="e.g. Apply list operations to a realistic data-processing task"></textarea></label>
+              <p class="field-help">Each learner's previous questions are saved and checked on every retake, including similar rewordings.</p>
+            </div>
+            <div id="settings-stage" class="form-section settings-section" hidden>
+              <div class="form-step"><span class="step-number">2</span><div><h3>Exam settings</h3><p>Choose the right challenge for your learner.</p></div></div>
+              <label>Exam format<select id="generation-type"><option value="objective">Objective · multiple choice</option><option value="theory">Theory · written answers</option><option value="coding_lab">Coding lab · programming tasks</option><option value="fill_in_gap">Fill in the gap · short answers</option></select><span id="exam-format-help" class="field-help">Four answer options with one correct answer per question.</span></label>
+              <label id="coding-language-field" hidden>Programming language<select id="generation-language"><option value="python">Python</option><option value="javascript">JavaScript</option><option value="java">Java</option><option value="cpp">C++</option><option value="csharp">C#</option><option value="go">Go</option></select><span class="field-help">Generates tasks and tests. Code execution belongs to your platform.</span></label>
+              <div class="parameter-grid settings-grid"><label>Questions<input id="generation-count" type="number" min="1" max="20" value="5" required><span class="field-help">Up to 20 questions</span></label><label>Difficulty<select id="generation-difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard" selected>Hard</option></select><span class="field-help">Depth of understanding</span></label><label>Duration (minutes)<input id="generation-duration" type="number" min="1" max="180" value="30" required></label></div>
+            </div>
+            <div class="builder-footer"><p><svg class="icon"><use href="#i-shield"/></svg>Answer keys are kept separate from the learner's exam.</p><div class="builder-actions"><button id="back-to-courses" class="secondary" type="button" hidden>Back</button><button id="continue-to-settings" class="primary" type="button">Continue to settings<svg class="icon"><use href="#i-arrow"/></svg></button><button id="generate-exam" class="primary" type="submit" hidden><svg class="icon"><use href="#i-spark"/></svg><span>Generate exam</span><svg class="icon"><use href="#i-arrow"/></svg></button></div></div>
+          </form>
+        </section>
+        <div class="preview-column">
+          <section class="panel preview-panel" aria-labelledby="preview-title"><div class="panel-header"><h2 id="preview-title">Exam preview</h2><span id="preview-status" class="pill">Awaiting content</span></div><div class="assessment-summary" aria-label="Exam settings"><div><span>Questions</span><strong id="overview-questions">5</strong></div><div><span>Duration</span><strong id="overview-duration">30 min</strong></div><div><span>Difficulty</span><strong id="overview-difficulty">Hard</strong></div></div><p id="overview-context" class="preview-context">Objective · Learner not selected</p><div id="generated-exam" class="preview-body" aria-live="polite"><div class="preview-empty"><span class="preview-document" aria-hidden="true"><svg class="icon"><use href="#i-file"/></svg><span class="document-spark"><svg class="icon"><use href="#i-spark"/></svg></span></span><h3>Your exam starts here</h3><p>Load a learner’s coursework and choose an exam format. Review and edit the questions here.</p><div class="preview-empty-meta"><span>Four exam formats</span><span>Source references</span></div></div></div><div class="preview-footer"><span id="preview-summary">Generate an exam to review its questions.</span><button id="download-exam" class="quiet compact" type="button" hidden><svg class="icon"><use href="#i-download"/></svg>Export learner exam</button></div></section>
+          <div id="draft-actions" class="draft-actions" hidden><button id="save-draft" class="secondary" type="button"><svg class="icon"><use href="#i-download"/></svg>Save private draft</button><p>Includes the marking guide. Encrypted with your admin key; use the same key to reopen it.</p></div>
+          <div class="guidance-card"><svg class="icon"><use href="#i-book"/></svg><div><strong>Built from studied coursework</strong><p>Questions use the learner’s studied lessons. Supporting excerpts and source locations stay in the private review record.</p></div></div>
+          <label id="assignment-history-field" class="assignment-history" hidden>Exams in this page<select id="assignment-history"><option value="">Choose a generated exam</option></select><span class="field-help">Recently opened in this workspace. Use Saved exams to reopen server-generated exams.</span></label><div class="provider-row"><span id="exam-generation-status" role="status">Sign in to Floor9 to get started.</span><button id="check-exam-generation" class="text-button" type="button">Check AI setup<svg class="icon"><use href="#i-arrow"/></svg></button></div>
+        </div>
+      </div>
+    </section>
+    <section id="view-proctoring" class="app-view" aria-label="Live proctoring" hidden><div class="workspace"><aside><section class="panel" aria-labelledby="session-title">
+        <div class="section-heading"><h2 id="session-title">Proctoring session</h2><span class="step-label">SETUP</span></div>
+        <form id="create-form">
+          <label>Candidate ID<input id="candidate-id" value="" required maxlength="128"></label>
+          <label>Candidate name<input id="candidate-name" placeholder="Candidate’s name" maxlength="128"></label>
+          <label>Exam ID<input id="exam-id" placeholder="Saved exam ID" maxlength="128"></label>
+          <label>Exam room<select id="shared-exam-room"><option value="true">Shared room: background people expected</option><option value="false">Individual room: additional people need review</option></select></label>
+          <label>Writing<select id="allow-writing"><option value="true">Permitted throughout the exam</option><option value="false">Not permitted by exam rules</option></select></label>
+          <label>Books<select id="allow-books"><option value="false">Books require review</option><option value="true">Books permitted</option></select></label>
+          <p class="hint">Head turns, gaze and mouth movement are observations without points. Writing permission has no time limit.</p>
+          <details><summary>Processing references</summary><p class="hint">Use your institution’s approved notice and processing record.</p><label>Privacy notice version<input id="privacy-version" placeholder="Approved privacy notice version" required maxlength="128"></label><label>Lawful basis reference<input id="lawful-reference" placeholder="Institution processing record" required minlength="3" maxlength="255"></label></details>
+          <button type="submit" class="primary full">Create proctoring session</button>
+        </form>
+        <div class="divider"></div>
+        <label>Existing session ID<input id="session-id" type="number" min="1" step="1" placeholder="No session selected"></label>
+        <div class="button-row"><button id="load-session" class="secondary">Load session</button><button id="list-sessions" class="quiet">List sessions</button></div>
+        <div id="session-list" class="session-list"></div>
+        <div id="session-summary" class="session-summary">Create a session or load an existing ID.</div>
+        <div class="button-row"><button id="refresh-session" class="quiet">Refresh status</button><button id="end-session" class="danger-quiet">End session</button></div>
+      </section><section id="reminder-settings" class="panel" aria-labelledby="reminder-title">
+        <h2 id="reminder-title">Movement reminder rules</h2>
+        <p class="hint">Administrator settings. These reminders never add points.</p>
+        <label>Apply to<select id="reminder-scope"><option value="session">Selected session</option><option value="organization">Organization defaults</option></select></label>
+        <form id="reminder-form">
+          <label>Movement reminder<select id="reminder-enabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
+          <label>Alternating observations<input id="reminder-observations" type="number" min="4" max="10" step="1" value="4" required></label>
+          <label>Time window (seconds)<input id="reminder-window" type="number" min="20" max="120" step="1" value="20" required></label>
+          <label>Cooldown (seconds)<input id="reminder-cooldown" type="number" min="15" max="600" step="1" value="60" required></label>
+          <div class="button-row"><button id="load-reminder-settings" class="quiet" type="button">Load rules</button><button class="secondary" type="submit">Save rules</button></div>
+        </form>
+        <p id="reminder-save-status" class="hint" role="status">Load the current rules before editing.</p>
+      </section></aside><div class="main-column"><section class="panel" aria-labelledby="camera-title">
+        <div class="section-heading"><div><h2 id="camera-title">Video, camera &amp; detection</h2><p class="hint">Stream from your webcam, upload a video file to sample frames over time, or upload a single JPEG/PNG.</p></div><span id="loop-state" class="pill">Analysis paused</span></div>
+        <div class="camera-grid">
+          <div><div class="camera-stage"><video id="camera" autoplay muted playsinline hidden></video><img id="upload-preview" alt="Selected evidence frame" hidden><div id="camera-empty"><span class="camera-icon" aria-hidden="true">◎</span><strong>Video &amp; camera stage</strong><span>Start your webcam or select recorded evidence.</span></div><span class="camera-label">640 × 480 FRAME CAPTURE</span></div>
+            <div class="button-row camera-controls"><button id="start-camera" class="secondary">Start camera</button><button id="stop-camera" class="quiet" disabled>Stop video / camera</button><label class="file-button" for="video-file">Upload video</label><input id="video-file" class="file-input" type="file" accept="video/mp4,video/webm,video/quicktime,video/*"><label class="file-button" for="frame-file">Upload image</label><input id="frame-file" class="file-input" type="file" accept="image/jpeg,image/png"></div><p id="frame-source" class="hint">Select a video, start your camera, or upload an image.</p>
+          </div>
+          <div class="analysis-controls"><p class="eyebrow">RUN A CHECK</p><p>Captures the current video/camera frame with a fresh single-use challenge.</p><button id="analyze-once" class="primary full">Analyze current frame</button><button id="start-loop" class="secondary full">Start live frame loop</button><button id="stop-loop" class="quiet full" disabled>Pause frame loop</button><div class="divider"></div><details><summary>Enroll a reviewed identity</summary><p class="hint">First verify the candidate and reference frame yourself. Enrollment does not prove liveness.</p><label>Identity review reference<input id="review-reference" placeholder="Your completed review record ID" minlength="3" maxlength="128"></label><button id="enroll-face" class="secondary full">Enroll current frame</button></details></div>
+        </div>
+        <div class="button-row"><label class="inline-label"><input id="voice-warnings" type="checkbox" checked> Speak reminders</label><button id="test-voice" class="quiet" type="button">Test voice</button></div>
+        <p id="voice-help" class="hint">Repeated left/right turns trigger a reminder using the candidate's name. Reminders do not add points. Use Test voice to check your audio.</p>
+        <p id="spoken-warning" class="notice" role="status" hidden></p>
+        <div id="metrics" class="metrics" aria-live="polite"><div><span>Faces</span><strong id="metric-faces">—</strong></div><div><span>Suspicious score</span><strong id="metric-score">—</strong></div><div><span>Identity</span><strong id="metric-identity">—</strong></div><div><span>Review</span><strong id="metric-review">—</strong></div></div>
+        <dl id="observations" class="observations"></dl><p id="latest-event" class="latest-event">Analysis results appear here.</p>
+      </section><section class="panel" aria-labelledby="events-title"><div class="section-heading"><div><h2 id="events-title">Events &amp; live updates</h2><p class="hint">Follow session events and open supporting evidence for review.</p></div><span id="socket-state" class="pill">Feed disconnected</span></div>
+        <div class="button-row"><button id="load-events" class="quiet">Refresh events</button></div>
+        <div class="button-row"><label class="inline-label">Feed<select id="feed-scope"><option value="session">Selected session</option><option value="proctor">All organization sessions · admin</option></select></label><button id="connect-feed" class="quiet">Connect feed</button><button id="disconnect-feed" class="quiet" disabled>Disconnect</button></div>
+        <div class="table-scroll"><table><thead><tr><th>Event</th><th>Points</th><th>Time</th><th>Evidence</th></tr></thead><tbody id="events"><tr><td colspan="4" class="empty">No events loaded.</td></tr></tbody></table></div><p id="events-note" class="hint"></p>
+        <figure id="evidence" hidden><img id="evidence-image" alt="Authenticated event evidence"><figcaption>Decrypted evidence from the selected event.</figcaption><button id="close-evidence" class="quiet">Close image</button></figure>
+      </section></div></div></section>
+    <section id="view-reviews" class="app-view" aria-label="Review center" hidden><div class="review-intro"><svg class="icon"><use href="#i-shield"/></svg><div><strong>Evidence supports the review. You make the decision.</strong><p>Select a session in Live proctoring, then review its visual evidence here.</p></div><a class="text-button" href="#proctoring">Select a session<svg class="icon"><use href="#i-arrow"/></svg></a></div><section class="panel" aria-labelledby="vlm-title"><div class="section-heading"><div><h2 id="vlm-title">Visual verification</h2><p class="hint">Visual detections remain unscored proposals until their exact evidence is supported by the VLM or explicitly reviewed by a human. A supported signal is not a misconduct verdict. Administrator access is required.</p></div><span id="vlm-state" class="pill">Not checked</span></div>
+        <div class="button-row"><button id="check-vlm" class="quiet">Check provider setup</button><button id="load-vlm" class="quiet">Refresh reviews</button><button id="load-proposals" class="quiet">Refresh visual proposals</button><button id="request-vlm" class="secondary">Request evidence review</button></div>
+        <p id="vlm-config-note" class="hint">Provider keys belong in the private service environment. Enable VLM review there before sampling frames.</p><div id="vlm-reviews"><p class="hint">No reviews loaded.</p></div>
+        <div id="visual-proposals"><p class="hint">No visual proposals loaded.</p></div>
+      </section></section>
+    <section id="view-courses" class="app-view" aria-label="Coursework" hidden>
+      <div class="coursework-layout">
+        <section class="panel"><div class="section-heading"><div><h2>Learner coursework</h2><p class="hint">Record the courses and lessons a learner has studied. Your platform backend can sync these records automatically.</p></div></div>
+          <form id="progress-form">
+            <label>Learner ID<input id="progress-candidate" required maxlength="128" autocomplete="off" placeholder="Platform learner ID"></label>
+            <button id="load-progress" class="quiet" type="button">Load existing coursework</button>
+            <div id="progress-courses"></div>
+            <button id="add-progress-course" class="text-button" type="button">+ Add studied course</button>
+            <p class="field-help">Only confirm lessons the learner has completed. Saving replaces their current studied scope.</p>
+            <button class="primary" type="submit">Save studied lessons</button>
+            <p id="progress-status" class="hint" role="status"></p>
+          </form>
+        </section>
+        <section class="panel"><div class="section-heading"><div><h2>Add a course PDF</h2><p class="hint">Index a text PDF for one lesson. It becomes available for exams after that lesson is recorded as studied.</p></div></div>
+          <form id="pdf-upload-form">
+            <label>Course title<input id="pdf-title" required maxlength="200" placeholder="Course name"></label>
+            <div class="parameter-grid"><label>Course ID<input id="pdf-course" required maxlength="128" placeholder="Platform course ID"></label><label>Lesson ID<input id="pdf-lesson" required maxlength="128" placeholder="Platform lesson ID"></label></div>
+            <label>Lesson PDF<input id="course-pdf" type="file" accept="application/pdf,.pdf" required><span class="field-help">Up to 2 MB and 100 pages. Scanned pages need OCR first.</span></label>
+            <button class="primary" type="submit">Index lesson PDF</button>
+            <p id="pdf-upload-status" class="hint" role="status">Uploads must be enabled by your service administrator.</p>
+          </form>
+          <div class="divider"></div><div class="section-heading"><h3>Course connection</h3><button id="check-knowledge" class="quiet" type="button">Check connection</button></div><p id="knowledge-status" class="hint" role="status">Connection has not been checked.</p><button id="prepare-question-index" class="secondary" type="button" hidden>Prepare organization question history</button>
+        </section>
+      </div>
+    </section>
+    <section id="view-exams" class="app-view" aria-label="Saved exams" hidden>
+      <section class="panel"><div class="section-heading"><div><h2>Generation requests</h2><p class="hint">Requests continue processing when you leave this page. Completed exams are saved below.</p></div><button id="refresh-generation-jobs" class="secondary" type="button">Refresh requests</button></div><p id="generation-jobs-status" class="hint" role="status">Sign in to load generation requests.</p><div id="generation-jobs-list" class="saved-exams-list"></div></section>
+      <section class="panel"><div class="section-heading"><div><h2>Saved exams</h2><p class="hint">Generated exams and their private marking guides are stored securely on the server.</p></div><button id="refresh-saved-exams" class="secondary" type="button">Refresh exams</button></div>
+        <form id="exam-search-form" class="button-row"><label class="inline-label">Learner ID<input id="exam-search-candidate" maxlength="128" placeholder="All learners"></label><button class="quiet" type="submit">Find exams</button></form>
+        <p id="saved-exams-status" class="hint" role="status">Sign in to load your organization’s exams.</p><div id="saved-exams-list" class="saved-exams-list"></div>
+        <div class="button-row"><button id="saved-exams-prev" class="quiet" type="button" disabled>Previous</button><button id="saved-exams-next" class="quiet" type="button" disabled>Next</button></div>
+      </section>
+    </section>
+    <footer><span><span class="environment-dot"></span> Floor9 · Examination administration</span><span>Private marking guides · Human review</span></footer>
+  </main>
+</div>
+<dialog id="question-editor" aria-labelledby="editor-title"><div class="dialog-top"><span class="eyebrow">REVIEW &amp; EDIT</span><button id="close-editor" class="icon-button" type="button" aria-label="Close question editor"><svg class="icon"><use href="#i-close"/></svg></button></div><h2 id="editor-title">Edit question</h2><p class="hint">Check the question and marking guide against the course reference.</p><form id="question-editor-form"><div id="editor-fields"></div><p id="editor-source" class="editor-source"></p><p id="editor-error" class="notice error" role="alert" hidden></p><div class="editor-actions"><button id="cancel-editor" class="secondary" type="button">Cancel</button><button id="save-question" class="primary" type="submit">Apply changes</button></div></form></dialog>
+<dialog id="connection-dialog" aria-labelledby="connection-title"><div class="dialog-top"><span class="eyebrow">ADMINISTRATOR ACCESS</span><button id="close-connection" class="icon-button" type="button" aria-label="Close connection settings"><svg class="icon"><use href="#i-close"/></svg></button></div><section class="panel connection" aria-labelledby="connection-title">
+    <div><h2 id="connection-title">Sign in to Floor9</h2><p class="hint">Use the administrator access key issued by your institution. Your key stays in memory and clears when you sign out or reload.</p></div>
+    <div class="connection-fields">
+      <select id="auth-mode" aria-label="Account role" hidden><option value="admin">Administrator</option></select>
+      <label id="admin-field">Access key<input id="admin-key" type="password" autocomplete="off" spellcheck="false" placeholder="Enter your administrator access key"></label>
+      <label id="token-field" hidden>Session token<input id="session-token" type="password" autocomplete="off" spellcheck="false" placeholder="Scoped token returned when creating a session"></label>
+      <button id="check-access" class="primary" type="button">Sign in</button><p id="sign-in-status" class="hint" role="status"></p><button id="dialog-sign-out" class="quiet" type="button">Sign out of this workspace</button>
+    </div>
+  </section><div class="dialog-footer"><svg class="icon"><use href="#i-shield"/></svg>Credentials stay in memory and clear when you reload.</div></dialog>
+<dialog id="issue-exam-dialog" aria-labelledby="issue-exam-title"><div class="dialog-top"><span class="eyebrow">CANDIDATE DELIVERY</span><button id="close-issue-exam" type="button" class="icon-button" aria-label="Close exam delivery">×</button></div><h2 id="issue-exam-title">Issue a monitored examination</h2><p id="issue-exam-summary" class="hint"></p>
+  <form id="issue-exam-form">
+    <label>Candidate name<input id="issue-candidate-name" required maxlength="128"></label>
+    <label class="inline-label"><input id="issue-voice-monitoring" type="checkbox" checked> Detect voice activity</label>
+    <label>Voice warning limit<input id="issue-voice-limit" type="number" min="1" max="20" value="3" required><span class="field-help">A detected speech segment of at least one second counts. Continued speech can trigger another warning every 5.2 seconds.</span></label>
+    <label class="inline-label"><input id="issue-end-on-voice" type="checkbox"> Also stop at the voice-warning count limit</label>
+    <label class="inline-label"><input id="issue-focus-monitoring" type="checkbox" checked> Warn when the learner leaves the exam view</label>
+    <label>Focus warning limit<input id="issue-focus-limit" type="number" min="1" max="20" value="3" required><span class="field-help">Switching away or leaving fullscreen counts once per interruption.</span></label>
+    <label class="inline-label"><input id="issue-end-on-focus" type="checkbox"> Also stop at the focus-warning count limit</label>
+    <fieldset><legend>Camera direction warnings</legend><p class="hint">These rules estimate visible direction; they do not measure concentration. Downward writing posture is excluded. Adjust or disable for the learner's approved accommodations.</p>
+      <label class="inline-label"><input id="issue-head-monitoring" type="checkbox"> Warn for sustained sideways head turns</label>
+      <label class="inline-label"><input id="issue-gaze-monitoring" type="checkbox"> Warn for sustained estimated gaze away</label>
+      <div class="parameter-grid"><label>Observe for (seconds)<input id="issue-visual-sustain" type="number" min="3" max="30" value="6" required></label><label>Warning cooldown (seconds)<input id="issue-visual-cooldown" type="number" min="10" max="300" value="30" required></label></div>
+    </fieldset>
+    <fieldset><legend>Policy points</legend><p class="hint">Only enabled rules add points. These are monitoring policy points, separate from exam marks.</p>
+      <div class="parameter-grid"><label>Speech points<input id="issue-voice-points" type="number" min="0" max="1000" value="5" required></label><label>Leaving exam view points<input id="issue-focus-points" type="number" min="0" max="1000" value="5" required></label><label>Head-turn points<input id="issue-head-points" type="number" min="0" max="1000" value="5" required></label><label>Gaze-away points<input id="issue-gaze-points" type="number" min="0" max="1000" value="3" required></label></div>
+      <label class="inline-label"><input id="issue-score-enabled" type="checkbox" checked> End the attempt at a total policy-point limit</label>
+      <div class="parameter-grid"><label>Total point limit<input id="issue-score-limit" type="number" min="1" max="10000" value="20" required></label><label>At the limit<select id="issue-score-action"><option value="submit">Submit saved answers for review</option><option value="stop">Stop and lock for review</option></select></label></div>
+      <p class="field-help">The first enabled count or point limit reached ends the attempt. Fullscreen, camera and connection requirements still apply when warning rules are disabled.</p>
+    </fieldset>
+    <label>Privacy notice version<input id="issue-privacy-notice" required maxlength="128"></label>
+    <label>Processing record reference<input id="issue-lawful-reference" required minlength="3" maxlength="255"></label>
+    <p class="hint">Laptop/desktop, camera, microphone and fullscreen are required. Voice detection may include nearby speakers. A policy closure retains saved answers and requires review; it does not assign a failing grade.</p>
+    <button class="primary" type="submit">Issue exam access</button>
+  </form>
+  <div id="issued-exam-access" hidden><p class="notice">Give these details only to the assigned candidate through your approved delivery channel.</p><label>Candidate page<input id="issued-candidate-url" readonly></label><label>Attempt ID<input id="issued-attempt-id" readonly></label><label>Access token<input id="issued-session-token" type="password" readonly autocomplete="off"></label><button id="copy-issued-access" class="secondary" type="button">Copy candidate access details</button><p class="hint">The candidate has 15 minutes to complete setup. Each saved exam can be issued once; generate a fresh exam for a retake.</p></div>
+  <p id="issue-exam-status" class="hint" role="status"></p>
+</dialog>
+</body>
 </html>

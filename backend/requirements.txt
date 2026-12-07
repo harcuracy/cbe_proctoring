@@ -12,3 +12,10 @@ opencv-contrib-python<4.11
 numpy<2
 pillow
 ultralytics>=8.4.0
+cryptography>=46
+redis>=5
+alembic>=1.13
+prometheus-client>=0.20
+langgraph>=1.0,<2
+httpx>=0.28,<1
+pypdf>=7.2,<8
