@@ -7,9 +7,15 @@ administrator-configured monitoring limits.
 
 ## Administrator workflow
 
+Use **Exam rules** in the sidebar to save organization-wide defaults for monitoring,
+points, limits and the closure action. This page works before any exams exist and
+does not require Qdrant. Each newly issued attempt takes a copy of the saved rules;
+changing defaults never changes an already-issued attempt.
+
 1. Generate and review a course-grounded exam in **Exam studio**.
 2. Open **Saved exams → Issue exam**.
-3. Set the candidate name, enabled warning rules, points per rule and a total
+3. Set the candidate name. **Use default rules** is selected automatically; uncheck
+   it only when this exam needs different rules. You can set enabled warning rules, points per rule and a total
    policy-point limit, plus your approved processing references. In the UI,
    speech/focus warnings are enabled at five points each, the total limit is 20,
    and reaching it submits saved answers for review. Camera direction warnings
@@ -21,6 +27,21 @@ administrator-configured monitoring limits.
 Each saved exam can be issued only once. A retake needs a newly generated exam,
 so its questions pass the learner-history repeat checks. Editing an exported
 review draft does not change the stored exam that will be delivered.
+
+### Default-policy API
+
+Organization administrators can `GET /exam-attempts/default-policy`. The response
+is `{ "policy": { ... }, "version": 0 }` before the first save. Send the complete
+policy and its returned version to `PUT /exam-attempts/default-policy` to save it.
+Each save increments the version; a stale version returns 409 to prevent one
+administrator overwriting another's changes. The operation is audited and scoped
+to the authenticated administrator's organization.
+
+Omit `policy` when posting to `/exam-attempts` to inherit the saved defaults.
+Optionally send `default_policy_version` to require the version just reviewed
+(409 if it changed). To override one exam, supply an explicit `policy` instead.
+An organization's initial defaults match the former UI: voice/focus enabled at
+five points each, a 20-point automatic-submit limit, and separate count stops off.
 
 Learners must use a laptop or desktop, grant camera and microphone access, show
 exactly one face during the camera check, acknowledge the rules, and enter

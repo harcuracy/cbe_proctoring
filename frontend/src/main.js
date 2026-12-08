@@ -31,7 +31,109 @@ const state = {
   issuingExam: null,
   issuingExamBusy: false,
   generationRequest: null,
+  defaultPolicy: null,
+  policyBusy: false,
+  issuePolicy: null,
+  policyRequestId: 0,
 };
+
+// Share one editor between organization defaults and per-exam overrides.
+const defaultPolicyEditor = $('issue-policy-fields').cloneNode(true);
+defaultPolicyEditor.id = 'default-policy-editor';
+defaultPolicyEditor.disabled = false;
+defaultPolicyEditor.querySelectorAll('[id]').forEach(el => { el.id = el.id.replace(/^issue-/, 'default-'); });
+$('default-policy-fields').appendChild(defaultPolicyEditor);
+
+const policyFields = {
+  voice_monitoring: 'voice-monitoring', focus_monitoring: 'focus-monitoring',
+  head_turn_monitoring: 'head-monitoring', gaze_away_monitoring: 'gaze-monitoring',
+  voice_warning_points: 'voice-points', focus_warning_points: 'focus-points',
+  head_turn_warning_points: 'head-points', gaze_away_warning_points: 'gaze-points',
+  voice_warning_limit: 'voice-limit', focus_warning_limit: 'focus-limit',
+  end_on_voice_limit: 'end-on-voice', end_on_focus_limit: 'end-on-focus',
+  visual_sustain_seconds: 'visual-sustain', visual_cooldown_seconds: 'visual-cooldown',
+  score_limit_enabled: 'score-enabled', violation_score_limit: 'score-limit', score_limit_action: 'score-action',
+};
+
+function writePolicy(prefix, policy) {
+  for (const [name, suffix] of Object.entries(policyFields)) {
+    const el = $(`${prefix}-${suffix}`);
+    if (el.type === 'checkbox') el.checked = policy[name];
+    else el.value = String(policy[name]);
+  }
+}
+
+function readPolicy(prefix) {
+  return Object.fromEntries(Object.entries(policyFields).map(([name, suffix]) => {
+    const el = $(`${prefix}-${suffix}`);
+    return [name, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value];
+  }));
+}
+
+function updateDefaultPolicyControls() {
+  const ready = state.authenticated && state.defaultPolicy && !state.policyBusy;
+  $('default-policy-controls').disabled = !ready;
+  $('save-default-policy').disabled = !ready;
+  $('reload-default-policy').disabled = state.policyBusy;
+  $('default-policy-form').setAttribute('aria-busy', String(state.policyBusy));
+}
+
+async function loadDefaultPolicy() {
+  if (!state.authenticated || state.policyBusy) return;
+  const requestId = ++state.policyRequestId;
+  state.policyBusy = true;
+  updateDefaultPolicyControls();
+  $('default-policy-status').textContent = 'Loading rules…';
+  try {
+    const {data} = await apiRequest('/exam-attempts/default-policy');
+    state.defaultPolicy = data;
+    writePolicy('default', data.policy);
+    $('default-policy-status').textContent = 'Saved rules loaded.';
+  } catch (error) {
+    if (requestId === state.policyRequestId && state.authenticated) $('default-policy-status').textContent = `Could not load rules: ${error.message}`;
+  } finally {
+    if (requestId === state.policyRequestId) { state.policyBusy = false; updateDefaultPolicyControls(); }
+  }
+}
+
+$('reload-default-policy').addEventListener('click', () => {
+  if (!requireExamAdmin()) return;
+  loadDefaultPolicy();
+});
+$('default-policy-form').addEventListener('input', () => {
+  $('default-policy-status').textContent = 'Unsaved changes';
+});
+for (const form of [$('default-policy-form'), $('issue-exam-form')]) {
+  form.addEventListener('invalid', event => {
+    const details = event.target.closest('details');
+    if (details) details.open = true;
+  }, true);
+}
+$('default-policy-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!requireExamAdmin() || state.policyBusy || !state.defaultPolicy) return;
+  const body = {policy: readPolicy('default'), version: state.defaultPolicy.version};
+  const requestId = ++state.policyRequestId;
+  state.policyBusy = true;
+  updateDefaultPolicyControls();
+  $('default-policy-status').textContent = 'Saving…';
+  try {
+    const {data} = await apiRequest('/exam-attempts/default-policy', {method: 'PUT', body});
+    state.defaultPolicy = data;
+    $('default-policy-status').textContent = 'Saved. New exams will use these rules.';
+  } catch (error) {
+    if (requestId === state.policyRequestId && state.authenticated) $('default-policy-status').textContent = `Not saved: ${error.message}`;
+  } finally {
+    if (requestId === state.policyRequestId) { state.policyBusy = false; updateDefaultPolicyControls(); }
+  }
+});
+
+$('issue-use-defaults').addEventListener('change', () => {
+  const inherit = $('issue-use-defaults').checked;
+  if (inherit && state.issuePolicy) writePolicy('issue', state.issuePolicy.policy);
+  $('issue-policy-fields').disabled = inherit || !state.issuePolicy;
+  $('issue-policy-status').textContent = inherit ? 'Organization defaults' : 'Custom rules for this exam';
+});
 
 function setNotice(message, isError = false) {
   const el = $('notice');
@@ -1406,6 +1508,7 @@ function markWorkspaceConnected(role) {
   const button = document.querySelector('.top-actions .connection-trigger');
   button.replaceChildren(workspaceIcon('shield'), document.createTextNode(`${role} connected`));
   setNotice(`${role} workspace connected. You’re ready to continue.`);
+  if (location.hash === '#rules' && role === 'Administrator') loadDefaultPolicy();
 }
 
 function setGenerationFeedback(type, message = '') {
@@ -1450,6 +1553,7 @@ function showWorkspaceView(event) {
     reviews: ['Review center', 'EVIDENCE & OVERSIGHT', 'Review visual evidence and keep human judgment at the center.'],
     courses: ['Coursework', 'TAUGHT MATERIAL', 'Manage studied lessons and index course PDFs for assessment.'],
     exams: ['Saved exams', 'ASSESSMENT RECORDS', 'Reopen your organization?s saved exams and private marking guides.'],
+    rules: ['Exam rules', 'SETTINGS', 'Default monitoring and submission settings.'],
   };
   const requested = location.hash.slice(1);
   if (requested === 'main-content') return;
@@ -1469,6 +1573,7 @@ function showWorkspaceView(event) {
   document.title = `Floor9 — ${title}`;
   window.scrollTo({top: 0, behavior: 'instant'});
   if (selected === 'exams' && state.authenticated) loadSavedExams();
+  if (selected === 'rules' && state.authenticated && !state.defaultPolicy) loadDefaultPolicy();
   if (event?.type === 'hashchange') $('page-title').focus({preventScroll: true});
 }
 
@@ -1607,6 +1712,13 @@ updateAssessmentOverview();
 init();
 
 function clearPrivateWorkspace() {
+  state.policyRequestId += 1;
+  state.policyBusy = false;
+  state.defaultPolicy = null;
+  state.issuePolicy = null;
+  $('default-policy-form').reset();
+  $('default-policy-status').textContent = 'Sign in to load your organization’s rules.';
+  updateDefaultPolicyControls();
   if (state.uploadUrl) URL.revokeObjectURL(state.uploadUrl);
   state.uploadUrl = null;
   state.uploadedFile = null;
@@ -1877,15 +1989,29 @@ async function loadSavedExams() {
       });
       const actions = document.createElement('div'); actions.className = 'button-row';
       const issue = document.createElement('button'); issue.type = 'button'; issue.className = 'primary'; issue.textContent = 'Issue exam';
-      issue.addEventListener('click', () => {
+      issue.addEventListener('click', async () => {
         if (!requireExamAdmin()) return;
         state.issuingExam = exam;
         $('issue-exam-form').reset(); $('issue-exam-form').hidden = false;
         $('issued-exam-access').hidden = true;
         for (const id of ['issued-session-token', 'issued-attempt-id', 'issued-candidate-url']) $(id).value = '';
         $('issue-exam-status').textContent = '';
+        state.issuePolicy = null;
+        $('issue-policy-fields').disabled = true;
+        $('issue-policy-status').textContent = 'Loading default rules…';
+        $('issue-exam-form').querySelector('[type="submit"]').disabled = true;
         $('issue-exam-summary').textContent = `${exam.title} · Learner ${exam.candidate_id} · ${exam.duration_minutes} minutes`;
         $('issue-exam-dialog').showModal();
+        try {
+          const {data} = await apiRequest('/exam-attempts/default-policy');
+          if (state.issuingExam !== exam || !$('issue-exam-dialog').open) return;
+          state.issuePolicy = data;
+          writePolicy('issue', data.policy);
+          $('issue-policy-status').textContent = 'Organization defaults';
+          $('issue-exam-form').querySelector('[type="submit"]').disabled = false;
+        } catch (error) {
+          if (state.issuingExam === exam) $('issue-policy-status').textContent = `Could not load rules: ${error.message}. Reopen this dialog to retry.`;
+        }
       });
       actions.append(open, issue);
       row.append(text, actions); $('saved-exams-list').appendChild(row);
@@ -1905,6 +2031,7 @@ $('connection-dialog').showModal();
 function clearIssuedAccess() {
   for (const id of ['issued-session-token', 'issued-attempt-id', 'issued-candidate-url']) $(id).value = '';
   state.issuingExam = null;
+  state.issuePolicy = null;
 }
 $('close-issue-exam').addEventListener('click', () => { clearIssuedAccess(); $('issue-exam-dialog').close(); });
 $('issue-exam-dialog').addEventListener('close', clearIssuedAccess);
@@ -1914,7 +2041,8 @@ $('issue-exam-dialog').addEventListener('cancel', event => {
 });
 $('issue-exam-form').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!state.issuingExam || state.issuingExamBusy || !requireExamAdmin()) return;
+  if (!state.issuingExam || !state.issuePolicy || state.issuingExamBusy || !requireExamAdmin()) return;
+  const inheritedPolicy = $('issue-use-defaults').checked;
   state.issuingExamBusy = true;
   $('close-issue-exam').disabled = true;
   const controls = [...event.target.elements]; controls.forEach(control => { control.disabled = true; });
@@ -1923,15 +2051,7 @@ $('issue-exam-form').addEventListener('submit', async event => {
     const {data} = await apiRequest('/exam-attempts', {method: 'POST', body: {
       exam_id: state.issuingExam.exam_id, candidate_name: $('issue-candidate-name').value.trim(),
       privacy_notice_version: $('issue-privacy-notice').value.trim(), lawful_basis_reference: $('issue-lawful-reference').value.trim(),
-      policy: {voice_monitoring: $('issue-voice-monitoring').checked, voice_warning_limit: Number($('issue-voice-limit').value),
-        end_on_voice_limit: $('issue-end-on-voice').checked, focus_warning_limit: Number($('issue-focus-limit').value),
-        focus_monitoring: $('issue-focus-monitoring').checked, end_on_focus_limit: $('issue-end-on-focus').checked,
-        head_turn_monitoring: $('issue-head-monitoring').checked, gaze_away_monitoring: $('issue-gaze-monitoring').checked,
-        voice_warning_points: Number($('issue-voice-points').value), focus_warning_points: Number($('issue-focus-points').value),
-        head_turn_warning_points: Number($('issue-head-points').value), gaze_away_warning_points: Number($('issue-gaze-points').value),
-        visual_sustain_seconds: Number($('issue-visual-sustain').value), visual_cooldown_seconds: Number($('issue-visual-cooldown').value),
-        score_limit_enabled: $('issue-score-enabled').checked, violation_score_limit: Number($('issue-score-limit').value),
-        score_limit_action: $('issue-score-action').value},
+      ...(inheritedPolicy ? {default_policy_version: state.issuePolicy.version} : {policy: readPolicy('issue')}),
     }});
     $('issued-candidate-url').value = new URL(data.candidate_url, location.origin).href;
     $('issued-attempt-id').value = data.attempt_id; $('issued-session-token').value = data.session_token;
@@ -1942,6 +2062,7 @@ $('issue-exam-form').addEventListener('submit', async event => {
     state.issuingExamBusy = false;
     $('close-issue-exam').disabled = false;
     controls.forEach(control => { control.disabled = false; });
+    $('issue-policy-fields').disabled = $('issue-use-defaults').checked || !state.issuePolicy;
   }
 });
 $('copy-issued-access').addEventListener('click', async () => {

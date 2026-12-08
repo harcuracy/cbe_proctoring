@@ -35,6 +35,7 @@
     <a class="nav-item" href="#reviews" data-view-target="reviews"><svg class="icon"><use href="#i-shield"/></svg>Review center</a>
     <a class="nav-item" href="#courses" data-view-target="courses"><svg class="icon"><use href="#i-book"/></svg>Coursework</a>
     <a class="nav-item" href="#exams" data-view-target="exams"><svg class="icon"><use href="#i-file"/></svg>Saved exams</a>
+    <a class="nav-item" href="#rules" data-view-target="rules"><svg class="icon"><use href="#i-shield"/></svg>Exam rules</a>
   </nav>
   <div class="sidebar-bottom">
     <button id="sign-out" class="nav-item" type="button"><svg class="icon"><use href="#i-link"/></svg>Sign out</button>
@@ -170,6 +171,16 @@
         <div class="button-row"><button id="saved-exams-prev" class="quiet" type="button" disabled>Previous</button><button id="saved-exams-next" class="quiet" type="button" disabled>Next</button></div>
       </section>
     </section>
+    <section id="view-rules" class="app-view" aria-label="Exam rules" hidden>
+      <form id="default-policy-form" class="policy-layout" aria-busy="false">
+        <section class="panel policy-main" aria-labelledby="default-policy-title">
+          <div class="section-heading"><div><h2 id="default-policy-title">Default exam rules</h2><p class="hint">Applies to new exams. Already-issued exams keep their rules.</p></div></div>
+          <fieldset id="default-policy-controls" disabled><legend class="policy-sr-only">Default exam policy</legend><div id="default-policy-fields"></div></fieldset>
+          <div class="policy-actions"><button id="save-default-policy" class="primary" type="submit" disabled>Save rules</button><button id="reload-default-policy" class="quiet" type="button">Reload</button></div>
+          <p id="default-policy-status" class="hint" role="status" aria-live="polite">Sign in to load your organization’s rules.</p>
+        </section>
+      </form>
+    </section>
     <footer><span><span class="environment-dot"></span> Floor9 · Examination administration</span><span>Private marking guides · Human review</span></footer>
   </main>
 </div>
@@ -186,22 +197,16 @@
 <dialog id="issue-exam-dialog" aria-labelledby="issue-exam-title"><div class="dialog-top"><span class="eyebrow">CANDIDATE DELIVERY</span><button id="close-issue-exam" type="button" class="icon-button" aria-label="Close exam delivery">×</button></div><h2 id="issue-exam-title">Issue a monitored examination</h2><p id="issue-exam-summary" class="hint"></p>
   <form id="issue-exam-form">
     <label>Candidate name<input id="issue-candidate-name" required maxlength="128"></label>
-    <label class="inline-label"><input id="issue-voice-monitoring" type="checkbox" checked> Detect voice activity</label>
-    <label>Voice warning limit<input id="issue-voice-limit" type="number" min="1" max="20" value="3" required><span class="field-help">A detected speech segment of at least one second counts. Continued speech can trigger another warning every 5.2 seconds.</span></label>
-    <label class="inline-label"><input id="issue-end-on-voice" type="checkbox"> Also stop at the voice-warning count limit</label>
-    <label class="inline-label"><input id="issue-focus-monitoring" type="checkbox" checked> Warn when the learner leaves the exam view</label>
-    <label>Focus warning limit<input id="issue-focus-limit" type="number" min="1" max="20" value="3" required><span class="field-help">Switching away or leaving fullscreen counts once per interruption.</span></label>
-    <label class="inline-label"><input id="issue-end-on-focus" type="checkbox"> Also stop at the focus-warning count limit</label>
-    <fieldset><legend>Camera direction warnings</legend><p class="hint">These rules estimate visible direction; they do not measure concentration. Downward writing posture is excluded. Adjust or disable for the learner's approved accommodations.</p>
-      <label class="inline-label"><input id="issue-head-monitoring" type="checkbox"> Warn for sustained sideways head turns</label>
-      <label class="inline-label"><input id="issue-gaze-monitoring" type="checkbox"> Warn for sustained estimated gaze away</label>
-      <div class="parameter-grid"><label>Observe for (seconds)<input id="issue-visual-sustain" type="number" min="3" max="30" value="6" required></label><label>Warning cooldown (seconds)<input id="issue-visual-cooldown" type="number" min="10" max="300" value="30" required></label></div>
-    </fieldset>
-    <fieldset><legend>Policy points</legend><p class="hint">Only enabled rules add points. These are monitoring policy points, separate from exam marks.</p>
-      <div class="parameter-grid"><label>Speech points<input id="issue-voice-points" type="number" min="0" max="1000" value="5" required></label><label>Leaving exam view points<input id="issue-focus-points" type="number" min="0" max="1000" value="5" required></label><label>Head-turn points<input id="issue-head-points" type="number" min="0" max="1000" value="5" required></label><label>Gaze-away points<input id="issue-gaze-points" type="number" min="0" max="1000" value="3" required></label></div>
-      <label class="inline-label"><input id="issue-score-enabled" type="checkbox" checked> End the attempt at a total policy-point limit</label>
-      <div class="parameter-grid"><label>Total point limit<input id="issue-score-limit" type="number" min="1" max="10000" value="20" required></label><label>At the limit<select id="issue-score-action"><option value="submit">Submit saved answers for review</option><option value="stop">Stop and lock for review</option></select></label></div>
-      <p class="field-help">The first enabled count or point limit reached ends the attempt. Fullscreen, camera and connection requirements still apply when warning rules are disabled.</p>
+    <label class="policy-inherit"><input id="issue-use-defaults" type="checkbox" checked><span>Use default rules</span></label>
+    <p id="issue-policy-status" class="hint" role="status">Loading default rules…</p>
+    <fieldset id="issue-policy-fields" class="policy-editor" disabled><legend class="policy-sr-only">Monitoring and scoring</legend>
+      <div class="policy-columns" aria-hidden="true"><span>Monitoring</span><span>Points / warning</span></div>
+      <div class="policy-rule"><label class="policy-toggle"><input id="issue-voice-monitoring" type="checkbox" checked>Voice activity</label><label class="policy-points"><span class="policy-sr-only">Voice activity points per warning</span><input id="issue-voice-points" type="number" min="0" max="1000" value="5" required></label></div>
+      <div class="policy-rule"><label class="policy-toggle"><input id="issue-focus-monitoring" type="checkbox" checked>Leaving exam view</label><label class="policy-points"><span class="policy-sr-only">Leaving exam view points per warning</span><input id="issue-focus-points" type="number" min="0" max="1000" value="5" required></label></div>
+      <div class="policy-rule"><label class="policy-toggle"><input id="issue-head-monitoring" type="checkbox">Sustained head turns</label><label class="policy-points"><span class="policy-sr-only">Head turn points per warning</span><input id="issue-head-points" type="number" min="0" max="1000" value="5" required></label></div>
+      <div class="policy-rule"><label class="policy-toggle"><input id="issue-gaze-monitoring" type="checkbox">Estimated gaze away</label><label class="policy-points"><span class="policy-sr-only">Gaze away points per warning</span><input id="issue-gaze-points" type="number" min="0" max="1000" value="3" required></label></div>
+      <section class="policy-threshold"><h3>At the point limit</h3><label class="inline-label"><input id="issue-score-enabled" type="checkbox" checked> Enable automatic closure</label><div class="parameter-grid"><label>Total points<input id="issue-score-limit" type="number" min="1" max="10000" value="20" required></label><label>Action<select id="issue-score-action"><option value="submit">Submit answers</option><option value="stop">Stop for review</option></select></label></div><p class="field-help">Monitoring points are separate from exam marks.</p></section>
+      <details class="policy-details"><summary>Advanced</summary><div class="parameter-grid"><label>Head/gaze duration (seconds)<input id="issue-visual-sustain" type="number" min="3" max="30" value="6" required></label><label>Head/gaze cooldown (seconds)<input id="issue-visual-cooldown" type="number" min="10" max="300" value="30" required></label><label>Voice warning limit<input id="issue-voice-limit" type="number" min="1" max="20" value="3" required></label><label>Focus warning limit<input id="issue-focus-limit" type="number" min="1" max="20" value="3" required></label></div><label class="inline-label"><input id="issue-end-on-voice" type="checkbox"> Also stop at voice warning limit</label><label class="inline-label"><input id="issue-end-on-focus" type="checkbox"> Also stop at focus warning limit</label><p class="field-help">The first enabled limit reached ends the attempt.</p></details>
     </fieldset>
     <label>Privacy notice version<input id="issue-privacy-notice" required maxlength="128"></label>
     <label>Processing record reference<input id="issue-lawful-reference" required minlength="3" maxlength="255"></label>

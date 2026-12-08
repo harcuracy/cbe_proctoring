@@ -29,7 +29,7 @@ from app.evidence_storage import evidence_root
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = "0009_exam_policy_points"
+SCHEMA_VERSION = "0010_default_exam_policy"
 
 
 class ProbeTrustedHostMiddleware(TrustedHostMiddleware):

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.access_control import Principal, authorize, digest
 from app.api_models import UTCModel
 from app.database import get_db
-from app.data_models import CourseExamAttempt, ExamAttemptSignal, ProctorEvent, ProctorSession, StoredCourseExam
+from app.data_models import CourseExamAttempt, ExamAttemptSignal, OrganizationExamPolicy, ProctorEvent, ProctorSession, StoredCourseExam
 from app.exam_api import require_admin
 from app.exam_generation import CandidateExam, CourseId, StrictModel
 from app.knowledge_api import opened, sealed
@@ -57,7 +57,46 @@ class IssueAttempt(StrictModel):
     candidate_name: Annotated[str, Field(min_length=1, max_length=128)]
     privacy_notice_version: CourseId
     lawful_basis_reference: Annotated[str, Field(min_length=3, max_length=255)]
-    policy: ExamPolicy = Field(default_factory=ExamPolicy)
+    policy: ExamPolicy | None = None
+    default_policy_version: Annotated[int, Field(ge=0)] | None = None
+
+
+class DefaultPolicy(StrictModel):
+    policy: ExamPolicy
+    version: Annotated[int, Field(ge=0)]
+
+
+def organization_policy(db, organization_id):
+    row = db.get(OrganizationExamPolicy, organization_id)
+    if row:
+        return DefaultPolicy(policy=ExamPolicy.model_validate_json(row.policy_json), version=row.version_id)
+    # Match the existing administrator UI's initial policy.
+    return DefaultPolicy(policy=ExamPolicy(voice_warning_points=5, focus_warning_points=5,
+        end_on_voice_limit=False, end_on_focus_limit=False, score_limit_enabled=True), version=0)
+
+
+@router.get("/default-policy", response_model=DefaultPolicy)
+def get_default_policy(principal=Depends(require_admin), db: Session = Depends(get_db)):
+    return organization_policy(db, principal.organization_id)
+
+
+@router.put("/default-policy", response_model=DefaultPolicy)
+def save_default_policy(payload: DefaultPolicy, principal=Depends(require_admin), db: Session = Depends(get_db)):
+    row = db.query(OrganizationExamPolicy).filter_by(organization_id=principal.organization_id).with_for_update().first()
+    current_version = row.version_id if row else 0
+    if payload.version != current_version:
+        raise HTTPException(409, "Default exam rules changed. Reload the current rules before saving again")
+    if row is None:
+        row = OrganizationExamPolicy(organization_id=principal.organization_id, policy_json=payload.policy.model_dump_json())
+        db.add(row)
+    else:
+        row.policy_json = payload.policy.model_dump_json()
+        row.updated_at = now()
+        # Also advance the version when the same policy is deliberately saved.
+        row.version_id += 1
+    _audit(db, principal, "default_exam_policy_updated", policy=payload.policy.model_dump(), previous_version=current_version)
+    db.commit()
+    return DefaultPolicy(policy=payload.policy, version=row.version_id)
 
 
 class MonitorState(StrictModel):
@@ -264,6 +303,10 @@ def issue(payload: IssueAttempt, principal=Depends(require_admin), db: Session =
     if db.query(CourseExamAttempt).filter_by(exam_id=stored.exam_id).first():
         raise HTTPException(409, "This saved exam has already been issued. Generate a fresh exam for a retake")
     exam = CandidateExam.model_validate(opened(stored.payload_encrypted)["assignment"]["exam"])
+    defaults = organization_policy(db, principal.organization_id)
+    if payload.policy is None and payload.default_policy_version is not None and payload.default_policy_version != defaults.version:
+        raise HTTPException(409, "Default exam rules changed. Reopen Issue exam to review the current rules")
+    policy = payload.policy if payload.policy is not None else defaults.policy
     current, token = now(), secrets.token_urlsafe(32)
     session = ProctorSession(organization_id=principal.organization_id, candidate_id=exam.candidate_id,
         candidate_name=payload.candidate_name, external_exam_id=exam.exam_id, session_token=digest(token),
@@ -274,9 +317,11 @@ def issue(payload: IssueAttempt, principal=Depends(require_admin), db: Session =
     db.add(session); db.flush()
     attempt = CourseExamAttempt(id=uuid.uuid4().hex, session_id=session.id, exam_id=exam.exam_id,
         organization_id=principal.organization_id, candidate_id=exam.candidate_id, status="ready",
-        policy_json=payload.policy.model_dump_json(), answers_encrypted=sealed({}), setup_deadline=current + timedelta(minutes=15))
+        policy_json=policy.model_dump_json(), answers_encrypted=sealed({}), setup_deadline=current + timedelta(minutes=15))
     db.add(attempt)
-    _audit(db, principal, "exam_attempt_issued", session.id, attempt_id=attempt.id, policy=payload.policy.model_dump())
+    _audit(db, principal, "exam_attempt_issued", session.id, attempt_id=attempt.id, policy=policy.model_dump(),
+           policy_source="override" if payload.policy is not None else "organization_default",
+           default_policy_version=defaults.version)
     db.commit()
     return {"attempt_id": attempt.id, "session_id": session.id, "session_token": token,
             "candidate_id": exam.candidate_id, "candidate_url": "/exam.html", "setup_deadline": attempt.setup_deadline.isoformat() + "Z"}

@@ -3226,6 +3226,112 @@
         }
       }
     },
+    "/exam-attempts/default-policy": {
+      "get": {
+        "tags": [
+          "Controlled Exam Delivery"
+        ],
+        "summary": "Get Default Policy",
+        "operationId": "get_default_policy_exam_attempts_default_policy_get",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultPolicy"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Controlled Exam Delivery"
+        ],
+        "summary": "Save Default Policy",
+        "operationId": "save_default_policy_exam_attempts_default_policy_put",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultPolicy"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultPolicy"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/exam-attempts": {
       "post": {
         "tags": [
@@ -4695,6 +4801,25 @@
         ],
         "title": "CompletedCourse"
       },
+      "DefaultPolicy": {
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/ExamPolicy"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "policy",
+          "version"
+        ],
+        "title": "DefaultPolicy"
+      },
       "DemoAnswers": {
         "properties": {
           "answers": {
@@ -5794,7 +5919,26 @@
             "title": "Lawful Basis Reference"
           },
           "policy": {
-            "$ref": "#/components/schemas/ExamPolicy"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExamPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default_policy_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Policy Version"
           }
         },
         "additionalProperties": false,

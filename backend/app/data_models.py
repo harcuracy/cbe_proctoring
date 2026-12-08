@@ -6,6 +6,16 @@ from sqlalchemy.orm import relationship
 from app.database import Base
 
 
+class OrganizationExamPolicy(Base):
+    """Defaults for future attempts; issued attempts retain their own snapshot."""
+    __tablename__ = "organization_exam_policies"
+    organization_id = Column(String(128), primary_key=True)
+    policy_json = Column(Text, nullable=False)
+    version_id = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    __mapper_args__ = {"version_id_col": version_id}
+
+
 class LearnerCourseProgress(Base):
     """Trusted LMS scope, never supplied by a candidate during generation."""
     __tablename__ = "learner_course_progress"

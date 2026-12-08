@@ -83,7 +83,8 @@ learner question history. Controlled learner attempts now support preflight chec
 voice/focus limits, autosave and submission at `/exam.html`. Learner accounts,
 enrollment verification, credential delivery and grading still need platform integration.
 Administrators can record studied lessons until automated LMS sync is connected.
-Generate/review an exam, then use **Saved exams → Issue exam** to set its monitoring
+Save shared monitoring defaults in **Exam rules**. Generate/review an exam, then
+use **Saved exams → Issue exam** to inherit those rules or override this exam's
 policy and obtain candidate access. See [exam delivery](docs/EXAM_DELIVERY.md).
 
 Generated exams keep marking data separate from learner questions. The private

@@ -417,6 +417,36 @@ dialog::backdrop { background: #10274766; backdrop-filter: blur(4px); }
 }
 
 /* Coursework and durable examination records */
+.policy-layout { max-width: 820px; }
+.policy-main { padding: 28px; }
+#default-policy-controls, .policy-editor { border: 0; padding: 0; margin: 0; min-width: 0; }
+.policy-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.policy-columns { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; padding: 0 0 8px; }
+.policy-columns span:last-child { width: 126px; }
+.policy-rule { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.policy-toggle, .policy-inherit { display: flex; align-items: center; gap: 12px; margin: 0; cursor: pointer; font-size: 14px; }
+.policy-toggle { flex: 1; min-height: 44px; }
+.policy-toggle input, .policy-inherit input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--blue-dark); }
+.policy-points { width: 126px; flex: 0 0 auto; margin: 0; color: var(--muted); font-size: 11px; }
+.policy-points input { margin: 0; min-height: 42px; }
+.policy-threshold { padding: 24px 0 10px; }
+.policy-threshold h3 { font-size: 15px; margin: 0 0 16px; }
+.policy-threshold .parameter-grid { margin-top: 18px; }
+.policy-details { padding: 16px 0; border-top: 1px solid var(--border); }
+.policy-details summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 4px 0; }
+.policy-details[open] summary { margin-bottom: 20px; }
+.policy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); }
+.policy-inherit { padding: 16px 0 0; }
+.policy-editor:disabled { opacity: .65; }
+.policy-toggle:has(input:focus-visible), .policy-inherit:has(input:focus-visible) { outline: 2px solid var(--blue-dark); outline-offset: 4px; border-radius: 3px; }
+@media(max-width:600px) {
+  .policy-main { padding: 20px; }
+  .policy-rule { gap: 12px; }
+  .policy-points { width: 100px; }
+  .policy-columns span:last-child { width: 100px; }
+  .policy-toggle { font-size: 13px; gap: 9px; }
+  .main-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .course-selection { display: grid; gap: 10px; margin: 16px 0 22px; }
 .course-choice { display: flex; align-items: flex-start; gap: 12px; padding: 15px; border: 1px solid var(--blue-border); background: var(--blue-soft); border-radius: 8px; cursor: pointer; margin: 0; }
 .course-choice input { width: 18px; height: 18px; margin: 4px 0 0; accent-color: var(--blue-dark); }
