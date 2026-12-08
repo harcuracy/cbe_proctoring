@@ -114,6 +114,9 @@ class InputAndConfigTests(unittest.TestCase):
             self.assertEqual(config.model, "course-model")
             self.assertNotIn("private-key", repr(config))
             validate_settings()
+            with patch.dict(os.environ, {"EXAM_GENERATION_MODEL": "", "VLM_MODEL": "shared-provider-model"}):
+                self.assertEqual(settings().model, "shared-provider-model")
+                validate_settings()
         with patch.dict(os.environ, {"EXAM_GENERATION_ENABLED": "true"}, clear=True):
             with self.assertRaises(RuntimeError):
                 validate_settings()

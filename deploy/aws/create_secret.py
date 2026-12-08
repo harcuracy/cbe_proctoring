@@ -8,6 +8,7 @@ import secrets
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
+from knowledge_runtime import RUNTIME_DEFAULTS
 
 
 def main():
@@ -29,6 +30,7 @@ def main():
     else:
         api_key = getpass.getpass('Private OpenAI key (blank to disable AI generation/review in staging): ').strip()
     values = {
+        **RUNTIME_DEFAULTS,
         'PROCTOR_API_KEY': secrets.token_urlsafe(48),
         'DATA_ENCRYPTION_KEYS': base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
         'OPENAI_API_KEY': api_key,

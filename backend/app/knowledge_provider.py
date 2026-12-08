@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import json
 import math
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -57,7 +58,17 @@ async def embed(config, texts):
             {"Authorization": "Bearer " + config.embedding_key}, body, maximum=4194304)
         try:
             items = envelope["data"]
-            if not isinstance(items, list) or len(items) != len(batch) or sorted(item["index"] for item in items) != list(range(len(batch))):
+            if not isinstance(items, list) or len(items) != len(batch):
+                raise ValueError()
+            # Gemini's compatibility endpoint returns embeddings in input order
+            # without index fields. Keep strict index validation for other hosts
+            # and reject mixed indexed/unindexed responses from every provider.
+            endpoint = urlsplit(config.embedding_url)
+            if (endpoint.hostname == "generativelanguage.googleapis.com"
+                    and endpoint.path.rstrip("/") == "/v1beta/openai"
+                    and all(isinstance(item, dict) and "index" not in item for item in items)):
+                items = [dict(item, index=index) for index, item in enumerate(items)]
+            if sorted(item["index"] for item in items) != list(range(len(batch))):
                 raise ValueError()
             if any(type(item["index"]) is not int for item in items):
                 raise ValueError()
@@ -76,7 +87,8 @@ async def check_collection(config):
     envelope = await qdrant(config, "GET")
     try:
         vector = envelope["result"]["config"]["params"]["vectors"]
-        if config.vector_name:
+        if config.vector_name or "size" not in vector:
+            # Qdrant can serialize the default vector as an empty-name map.
             vector = vector[config.vector_name]
         if vector["size"] != config.dimensions or vector["distance"].lower() != "cosine":
             raise ValueError()

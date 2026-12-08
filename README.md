@@ -64,6 +64,12 @@ connection settings and the [frontend hosting guide](frontend/README.md).
 
 ## Checks
 
+To try each endpoint in Postman or Swagger, see the
+[endpoint testing guide](docs/api/TEST_ENDPOINTS.md). Import the included Postman
+collection and environment; credentials are intentionally empty. Run
+`backend/scripts/check_endpoints.py --output reports/endpoint-coverage.json`
+with the backend Python environment for isolated HTTP/WebSocket coverage.
+
 ```powershell
 npm run check
 npm run test:frontend

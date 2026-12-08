@@ -45,6 +45,30 @@ def pdf(text=CONTENT, encrypted=False):
 
 
 class KnowledgeTransportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_gemini_unindexed_embeddings_preserve_batch_order_and_reject_partial_indexes(self):
+        config = replace(KNOWLEDGE, embedding_url="https://generativelanguage.googleapis.com/v1beta/openai")
+        envelope = {"data": [{"embedding": [2, 0, 0]}, {"embedding": [0, 3, 0]}]}
+        with patch("app.knowledge_provider.request_json", new=AsyncMock(return_value=envelope)):
+            self.assertEqual(await embed(config, ["first", "second"]), [[1, 0, 0], [0, 1, 0]])
+            with self.assertRaises(ProviderError):
+                await embed(KNOWLEDGE, ["first", "second"])
+        for data in ([{"index": 0, "embedding": [1, 0, 0]}, {"embedding": [0, 1, 0]}],
+                [{"embedding": [1, 0, 0]}], [{"embedding": [1, 0]}, {"embedding": [0, 1]}]):
+            with self.subTest(data=data), patch("app.knowledge_provider.request_json", new=AsyncMock(return_value={"data": data})):
+                with self.assertRaises(ProviderError):
+                    await embed(config, ["first", "second"])
+
+    async def test_default_vector_accepts_single_and_empty_name_map_but_rejects_wrong_shape(self):
+        for vector in ({"size": 3, "distance": "Cosine"}, {"": {"size": 3, "distance": "Cosine"}}):
+            with self.subTest(vector=vector), patch("app.knowledge_provider.qdrant", new=AsyncMock(
+                    return_value={"result": {"config": {"params": {"vectors": vector}}}})):
+                self.assertTrue((await check_collection(KNOWLEDGE))["connected"])
+        for vector in ({"": {"size": 2, "distance": "Cosine"}}, {"": {"size": 3, "distance": "Dot"}}):
+            with self.subTest(vector=vector), patch("app.knowledge_provider.qdrant", new=AsyncMock(
+                    return_value={"result": {"config": {"params": {"vectors": vector}}}})):
+                with self.assertRaises(ProviderError):
+                    await check_collection(KNOWLEDGE)
+
     async def test_embeddings_are_batched_ordered_normalized_and_private(self):
         original, calls = httpx.AsyncClient, []
         def handler(request):

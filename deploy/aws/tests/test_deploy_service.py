@@ -93,6 +93,11 @@ class DeploymentTests(unittest.TestCase):
         self.assertNotIn('PROCTOR_API_KEY', env)
         self.assertNotIn('OPENAI_API_KEY', env)
         self.assertNotIn('DATABASE_URL', env)
+        private_names = {entry['name'] for entry in container['secrets']}
+        self.assertIn('QDRANT_API_KEY', private_names)
+        self.assertIn('RAG_EMBEDDING_API_KEY', private_names)
+        self.assertTrue(set(module.RUNTIME_DEFAULTS).issubset(private_names))
+        self.assertFalse(set(module.RUNTIME_DEFAULTS).intersection(env))
         self.assertEqual(definition['volumes'][0]['efsVolumeConfiguration']['transitEncryption'], 'ENABLED')
         self.assertEqual(container['user'], '10001:10001')
         self.assertTrue(any(entry['name'] == 'EXAM_GENERATION_ENABLED' for entry in container['secrets']))

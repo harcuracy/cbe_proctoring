@@ -1,0 +1,115 @@
+# Try the API
+
+Base URL: `https://dewv42evtpuvi.cloudfront.net`
+
+## Postman
+
+1. Import `floor9.postman_collection.json` and `floor9.postman_environment.json`.
+2. Select **Floor9 AWS — local values** as the active environment.
+3. Set `api_key` to `PROCTOR_API_KEY` from AWS Secrets Manager in `us-east-1`,
+   secret `ai-proctor-staging/runtime`. Keep it in your local/private Postman values.
+   The exported files contain no credentials. Do not share an environment after
+   adding credentials, session tokens, or private exam responses.
+4. Send individual requests in the workflow order below. All 63 documented HTTP
+   operations are included, with example bodies generated from the API schema.
+   Replace sample identifiers and fields with the test data required by each flow.
+
+Start with **GET /health/ready**, **GET /capabilities**, **GET /vlm/status** and
+**GET /exam-attempts/default-policy**. Requests with successful responses have
+Postman assertions; a rejection or unavailable dependency is not counted as success.
+
+### Camera/proctoring workflow
+
+Set `allow_writes=true` in the environment, then send these requests individually:
+
+1. **POST /sessions** — creates a synthetic learner session. Its test script saves
+   `session_id` and `session_token` automatically.
+2. **POST /sessions/{session_id}/frame-challenge** — saves `frame_challenge`.
+3. **POST /sessions/{session_id}/analyze-frame** — choose a JPEG/PNG in Body →
+   form-data → `frame`. Capture the image after requesting the challenge. Send
+   within 30 seconds; each upload needs a fresh challenge.
+4. **GET /sessions/{session_id}** and **GET /sessions/{session_id}/events**.
+5. Try telemetry, manual observations and review actions on this test session.
+6. **POST /sessions/{session_id}/end** when finished. Set `allow_delete=true`
+   only when ready to send **DELETE /sessions/{session_id}** for this test session.
+
+The collection also supports these explicit environment switches:
+
+| Variable | Enables |
+|---|---|
+| `allow_writes` | Non-GET requests; defaults to false |
+| `allow_settings_changes` | Saving scoring/default-policy settings; defaults to false |
+| `allow_ai_calls` | Hosted exam generation requests; defaults to false |
+| `allow_delete` | Deleting the selected session; defaults to false |
+
+Disabled operations are skipped by the request's pre-request script. Reading
+settings is always available. Shared settings affect future activity, so use the
+isolated suite below to experiment with every setting without changing AWS rules.
+
+### Exam generation and controlled attempts
+
+For direct text generation, enable `allow_ai_calls` and send **POST /exams/generate**.
+This may incur provider usage charges. The response is saved as `exam_draft` for
+**POST /exams/validate-draft**. Direct text generation does not save an exam for
+controlled delivery.
+
+The `/knowledge/*` generation, PDF and indexing operations need Qdrant and the
+matching embedding configuration. That connection is not configured on this AWS
+deployment; expect a configuration error for dependent operations.
+
+For controlled delivery, first obtain a saved course exam and set `exam_id`.
+Read **GET /exam-attempts/default-policy**, then **POST /exam-attempts**; the
+collection saves the attempt ID and learner token. Send a valid one-face camera
+check before **POST /exam-attempts/{attempt_id}/start**. The replacement UI must
+provide real monitoring state, heartbeats and signals; JSON examples alone cannot
+establish camera availability or monitor the browser. Use answer saves and submit
+requests after starting. Already-issued exams retain their original rules.
+
+`/demo-exams/*` is a development-only flow, disabled on AWS.
+
+### WebSockets
+
+Create a separate WebSocket request in Postman:
+
+```text
+wss://dewv42evtpuvi.cloudfront.net/ws/sessions/{{session_id}}
+```
+
+Set the `Origin` header to `https://dewv42evtpuvi.cloudfront.net`. Immediately send:
+
+```json
+{"type":"authenticate","session_token":"{{session_token}}"}
+```
+
+After `authenticated`, send the plain text `ping`; expect `pong`. The organization
+feed is `/ws/proctor`, authenticated with `{"type":"authenticate","api_key":"{{api_key}}"}`.
+Credentials must not appear in the URL. If Postman sends a different Origin, use
+the deployed origin above; another browser UI's actual origin must be allowed by
+the backend's CORS/origin configuration before integration.
+
+## Browser alternative
+
+Open `https://dewv42evtpuvi.cloudfront.net/docs`, expand an endpoint, choose
+**Try it out**, enter the required headers/body and select **Execute**. You need
+to pass credentials and reuse returned IDs yourself. Do not use a real learner
+session when trying deletion, identity reset, termination or token rotation.
+
+## Isolated automated checks
+
+From the repository root in PowerShell:
+
+```powershell
+.\backend\.venv\Scripts\python.exe backend/scripts/check_endpoints.py --output reports/endpoint-coverage.json
+```
+
+This uses a temporary SQLite database, synthetic credentials and test-specific
+mocked hosted AI/Qdrant responses. It never uses the AWS database or real students.
+The report distinguishes routes exercised, successful responses and rejection
+responses, and lists both WebSocket routes. It does not certify hosted provider
+connectivity or real-world detection accuracy.
+
+Regenerate the Postman files after updating `backend/openapi.json`:
+
+```powershell
+.\backend\.venv\Scripts\python.exe backend/scripts/export_postman.py
+```

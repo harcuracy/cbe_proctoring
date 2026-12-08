@@ -254,7 +254,7 @@ def settings():
         raise ValueError("EXAM_GENERATION_ENABLED must be true or false")
     config = provider_settings()
     return replace(config, enabled=enabled == "true",
-                   model=os.getenv("EXAM_GENERATION_MODEL", config.model).strip())
+                   model=os.getenv("EXAM_GENERATION_MODEL", "").strip() or config.model)
 
 
 def validate_settings():

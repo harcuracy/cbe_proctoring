@@ -230,6 +230,15 @@ can recheck public site content without credentials. Coursework retrieval still
 requires the separate Qdrant connection in `docs/COURSE_KNOWLEDGE.md`; this stack
 does not create a source course collection or transfer local course data.
 
+To configure an existing deployment for coursework, first prepare the private
+knowledge settings and collection using `docs/COURSE_KNOWLEDGE.md`. Run
+`python deploy/aws/update_knowledge_secret.py --profile floor9 --region us-east-1 --env-file backend/.env`
+before deploying the updated task definition. Add `--include-provider-settings`
+when deliberately switching the hosted generation/review provider, such as to
+Gemini. The helper merges selected fields without rotating admin credentials or
+the evidence encryption key ring. Provider and knowledge values are injected
+only into the backend container from Secrets Manager.
+
 To regenerate the CPU lock after a reviewed dependency update:
 
 ```powershell

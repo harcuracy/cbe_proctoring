@@ -1,7 +1,7 @@
 # Qdrant coursework and exam generation
 
-Floor9 reads an **existing external Qdrant course collection**. It does not start
-Qdrant or create the source collection. All `/knowledge` endpoints require an organization
+Floor9 reads an **external Qdrant course collection**. It does not start
+Qdrant. The optional setup script below can create the source collection. All `/knowledge` endpoints require an organization
 administrator key in `X-API-Key`. Never give that key to learners.
 
 ## Connection
@@ -23,6 +23,39 @@ Keep all keys out of frontend build variables.
 
 Configure and enable the text generation model separately using the existing
 `EXAM_GENERATION_ENABLED`, `EXAM_GENERATION_MODEL` and provider settings.
+
+### Gemini and a new or empty collection
+
+Keep `GEMINI_API_KEY` and `QDRANT_API_KEY` in the private `backend/.env` file.
+Set `RAG_EMBEDDING_API_KEY` to the Gemini key and use:
+
+```dotenv
+RAG_EMBEDDING_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+RAG_EMBEDDING_MODEL=gemini-embedding-001
+RAG_EMBEDDING_DIMENSIONS=1536
+RAG_EMBEDDING_SEND_DIMENSIONS=true
+VLM_PROVIDER=gemini
+VLM_MODEL=gemini-3.8-flash
+VLM_API_KEY=
+EXAM_GENERATION_MODEL=gemini-3.8-flash
+```
+
+Then run `python backend/scripts/setup_qdrant.py --collection ai_proctoring --model gemini-embedding-001`.
+It verifies real embedding access and collection dimensions, adds the organization,
+course and lesson keyword indexes, and enables local knowledge/PDF settings.
+An existing collection is preserved, including an empty-string default vector name.
+Never change the embedding model on populated course data without re-embedding it
+into a separate collection first.
+
+For AWS, run `python deploy/aws/update_knowledge_secret.py --profile floor9 --region us-east-1 --env-file backend/.env --include-provider-settings`
+before deploying the updated ECS task definition. This merges only the selected
+knowledge/provider settings and preserves admin credentials and encryption keys.
+The task reads these settings from Secrets Manager; changing local `.env` alone
+does not update the deployed application.
+
+Gemini's [OpenAI compatibility API](https://ai.google.dev/gemini-api/docs/openai)
+supports the REST chat and embedding endpoints used here. Model access and quota
+must be checked using your own provider account.
 
 Qdrant points need top-level payload fields:
 

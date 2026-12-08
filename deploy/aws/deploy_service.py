@@ -7,6 +7,7 @@ import tempfile
 import urllib.request
 
 from check_site import check_site
+from knowledge_runtime import RUNTIME_DEFAULTS
 
 
 class DeployError(RuntimeError):
@@ -38,7 +39,7 @@ def task_definition(outputs, region, image, web_image):
         'ENVIRONMENT': outputs['AppEnvironment'], 'EVIDENCE_DIR': '/evidence',
         'ALLOWED_HOSTS': outputs['AllowedHosts'], 'CORS_ORIGINS': outputs['CorsOrigins'],
         'RELEASE_APPROVED': outputs['ReleaseApproved'], 'MODEL_LICENSE_APPROVED': outputs['ModelLicenseApproved'],
-        'AUTO_TERMINATE': 'false', 'VLM_PROVIDER': 'openai', 'VLM_MODEL': 'gpt-5.4-mini',
+        'AUTO_TERMINATE': 'false',
         'ENABLE_PHONE_DETECTION': 'true', 'YOLO_MODEL': '/service/yolo26n.pt',
         'YOLO_SHA256': (Path(__file__).resolve().parents[2] / 'backend/models.sha256').read_text().split()[0],
         'LOG_LEVEL': 'WARNING', 'INFERENCE_CONCURRENCY': '2',
@@ -48,6 +49,9 @@ def task_definition(outputs, region, image, web_image):
         for name in ('PROCTOR_API_KEY', 'DATA_ENCRYPTION_KEYS', 'OPENAI_API_KEY', 'VLM_ENABLED')
     ] + [
         {'name': 'EXAM_GENERATION_ENABLED', 'valueFrom': outputs['RuntimeSecret'] + ':EXAM_GENERATION_ENABLED::'},
+    ] + [
+        {'name': name, 'valueFrom': outputs['RuntimeSecret'] + ':' + name + '::'}
+        for name in RUNTIME_DEFAULTS
     ] + [
         {'name': name, 'valueFrom': outputs['ConnectionsSecret'] + ':' + name + '::'}
         for name in ('DATABASE_URL', 'REDIS_URL')
