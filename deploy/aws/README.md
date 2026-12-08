@@ -150,8 +150,15 @@ Repository: `harcuracy/cbe_proctoring`.
    Pull requests and non-main manual runs cannot deploy.
 
 OIDC trust is scoped to
-`repo:harcuracy/cbe_proctoring:environment:aws-staging`. If you rename the repo or
-environment, update the bootstrap parameters/trust policy and workflow together.
+`repo:harcuracy@93137814/cbe_proctoring@1487182724:environment:aws-staging`.
+GitHub repositories created after July 15, 2026 use immutable owner/repository
+IDs in their subject. The setup defaults match this repository's verified
+`sub_claim_prefix` from `GET /repos/harcuracy/cbe_proctoring/actions/oidc/customization/sub`.
+For another repository, pass its `-GitHubRepository` and exact
+`-GitHubSubjectPrefix`; use an empty prefix only for a legacy subject. Keep
+the `aws-staging` suffix and main-only environment restriction. If you rename
+the repo or environment, update these settings together. Re-running setup
+preserves whether the bootstrap stack owns or reuses the OIDC provider.
 The runtime keys remain in Secrets Manager and are injected by the ECS
 execution role. The GitHub role cannot read their plaintext values.
 

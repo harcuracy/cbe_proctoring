@@ -2,6 +2,7 @@ param(
     [string]$Region = 'us-east-1',
     [ValidatePattern('^[a-z][a-z0-9-]{2,25}$')][string]$ProjectName = 'ai-proctor-staging',
     [ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$GitHubRepository = 'harcuracy/cbe_proctoring',
+    [ValidatePattern('^$|^repo:[A-Za-z0-9_.-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+$')][string]$GitHubSubjectPrefix = 'repo:harcuracy@93137814/cbe_proctoring@1487182724',
     [Parameter(Mandatory = $true)][string]$RuntimeSecretArn,
     [string]$FrontendOrigin = ''
 )
@@ -17,13 +18,24 @@ function Invoke-AwsJson {
 
 Push-Location $repoRoot
 try {
+    if ($GitHubSubjectPrefix -and ($GitHubSubjectPrefix.Substring(5) -replace '@[0-9]+', '') -ne $GitHubRepository) {
+        throw 'GitHubSubjectPrefix must identify GitHubRepository. Use its exact OIDC sub_claim_prefix, or blank for legacy subjects.'
+    }
     $identity = Invoke-AwsJson -AwsArguments @('sts', 'get-caller-identity')
     Write-Output "Using AWS account $($identity.Account), region $Region. Creating billable staging infrastructure."
     $null = Invoke-AwsJson -AwsArguments @('secretsmanager', 'describe-secret', '--secret-id', $RuntimeSecretArn)
     $providers = Invoke-AwsJson -AwsArguments @('iam', 'list-open-id-connect-providers')
     $existingOidc = @($providers.OpenIDConnectProviderList | Where-Object { $_.Arn -like '*/token.actions.githubusercontent.com' })
-    $bootstrapParameters = @("ProjectName=$ProjectName", "GitHubRepository=$GitHubRepository")
-    if ($existingOidc.Count -gt 0) { $bootstrapParameters += "ExistingOidcProviderArn=$($existingOidc[0].Arn)" }
+    $bootstrapParameters = @("ProjectName=$ProjectName", "GitHubRepository=$GitHubRepository", "GitHubSubjectPrefix=$GitHubSubjectPrefix")
+    $stackList = Invoke-AwsJson -AwsArguments @('cloudformation', 'list-stacks')
+    $existingBootstrap = @($stackList.StackSummaries | Where-Object { $_.StackName -eq "$ProjectName-bootstrap" -and $_.StackStatus -ne 'DELETE_COMPLETE' })
+    if ($existingBootstrap.Count -gt 0) {
+        $previousBootstrap = Invoke-AwsJson -AwsArguments @('cloudformation', 'describe-stacks', '--stack-name', "$ProjectName-bootstrap")
+        $providerParameter = $previousBootstrap.Stacks[0].Parameters | Where-Object ParameterKey -eq 'ExistingOidcProviderArn'
+        # A blank previous value means this stack owns the provider. Keep it managed.
+        $bootstrapParameters += "ExistingOidcProviderArn=$($providerParameter.ParameterValue)"
+    }
+    elseif ($existingOidc.Count -gt 0) { $bootstrapParameters += "ExistingOidcProviderArn=$($existingOidc[0].Arn)" }
     & aws --region $Region --no-cli-pager cloudformation deploy --template-file deploy/aws/bootstrap.yaml --stack-name "$ProjectName-bootstrap" --capabilities CAPABILITY_NAMED_IAM --parameter-overrides @bootstrapParameters
     if ($LASTEXITCODE -ne 0) { throw 'Bootstrap stack deployment failed.' }
     $runtimeParameters = @("ProjectName=$ProjectName", "RuntimeSecretArn=$RuntimeSecretArn", 'Stage=staging', "FrontendOrigin=$FrontendOrigin")

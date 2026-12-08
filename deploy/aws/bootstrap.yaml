@@ -9,12 +9,18 @@ Parameters:
     Type: String
     Default: harcuracy/cbe_proctoring
     AllowedPattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
+  GitHubSubjectPrefix:
+    Type: String
+    Default: 'repo:harcuracy@93137814/cbe_proctoring@1487182724'
+    AllowedPattern: '^$|^repo:[A-Za-z0-9_.-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+$'
+    Description: Exact immutable sub_claim_prefix from GitHub OIDC settings; blank supports legacy name-only subjects.
   ExistingOidcProviderArn:
     Type: String
     Default: ''
     Description: Existing token.actions.githubusercontent.com provider ARN, if present.
 Conditions:
   CreateOidc: !Equals [!Ref ExistingOidcProviderArn, '']
+  ImmutableSubject: !Not [!Equals [!Ref GitHubSubjectPrefix, '']]
 Resources:
   Repository:
     Type: AWS::ECR::Repository
@@ -45,7 +51,10 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubRepository}:environment:aws-staging'
+                token.actions.githubusercontent.com:sub: !If
+                  - ImmutableSubject
+                  - !Sub '${GitHubSubjectPrefix}:environment:aws-staging'
+                  - !Sub 'repo:${GitHubRepository}:environment:aws-staging'
       Policies:
         - PolicyName: DeployAiService
           PolicyDocument:
