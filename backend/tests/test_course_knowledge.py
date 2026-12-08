@@ -45,14 +45,15 @@ def pdf(text=CONTENT, encrypted=False):
 
 
 class KnowledgeTransportTests(unittest.IsolatedAsyncioTestCase):
-    async def test_gemini_unindexed_embeddings_preserve_batch_order_and_reject_partial_indexes(self):
+    async def test_gemini_omitted_zero_index_preserves_order_and_rejects_other_missing_indexes(self):
         config = replace(KNOWLEDGE, embedding_url="https://generativelanguage.googleapis.com/v1beta/openai")
-        envelope = {"data": [{"embedding": [2, 0, 0]}, {"embedding": [0, 3, 0]}]}
+        envelope = {"data": [{"embedding": [2, 0, 0]}, {"index": 1, "embedding": [0, 3, 0]}]}
         with patch("app.knowledge_provider.request_json", new=AsyncMock(return_value=envelope)):
             self.assertEqual(await embed(config, ["first", "second"]), [[1, 0, 0], [0, 1, 0]])
             with self.assertRaises(ProviderError):
                 await embed(KNOWLEDGE, ["first", "second"])
         for data in ([{"index": 0, "embedding": [1, 0, 0]}, {"embedding": [0, 1, 0]}],
+                [{"embedding": [1, 0, 0]}, {"embedding": [0, 1, 0]}],
                 [{"embedding": [1, 0, 0]}], [{"embedding": [1, 0]}, {"embedding": [0, 1]}]):
             with self.subTest(data=data), patch("app.knowledge_provider.request_json", new=AsyncMock(return_value={"data": data})):
                 with self.assertRaises(ProviderError):

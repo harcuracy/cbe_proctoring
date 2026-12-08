@@ -60,14 +60,13 @@ async def embed(config, texts):
             items = envelope["data"]
             if not isinstance(items, list) or len(items) != len(batch):
                 raise ValueError()
-            # Gemini's compatibility endpoint returns embeddings in input order
-            # without index fields. Keep strict index validation for other hosts
-            # and reject mixed indexed/unindexed responses from every provider.
+            # Gemini omits the zero-valued index on its first embedding. Restore
+            # only that default; all other indexes remain mandatory and unique.
             endpoint = urlsplit(config.embedding_url)
             if (endpoint.hostname == "generativelanguage.googleapis.com"
                     and endpoint.path.rstrip("/") == "/v1beta/openai"
-                    and all(isinstance(item, dict) and "index" not in item for item in items)):
-                items = [dict(item, index=index) for index, item in enumerate(items)]
+                    and isinstance(items[0], dict) and "index" not in items[0]):
+                items = [dict(items[0], index=0), *items[1:]]
             if sorted(item["index"] for item in items) != list(range(len(batch))):
                 raise ValueError()
             if any(type(item["index"]) is not int for item in items):
