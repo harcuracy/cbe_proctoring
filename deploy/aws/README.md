@@ -83,11 +83,17 @@ your AWS login, prompts without echoing the key, creates fresh admin/encryption
 keys, and prints only the secret ARN. OpenAI input enables visual review and
 exam generation independently through secret JSON flags `VLM_ENABLED` and
 `EXAM_GENERATION_ENABLED`. Blank input disables both in staging.
-`uv` runs the helper with boto3 in an isolated environment:
+`uv` runs the helper in an isolated environment. The Boto3 CRT extra is needed
+for the console-based `aws login` credential provider. Reuse the verified key
+from the local private file without printing it or copying local admin/data keys:
 
 ```powershell
-uv run --with boto3 python deploy/aws/create_secret.py --region eu-north-1
+uv run --with "boto3[crt]" --with python-dotenv python deploy/aws/create_secret.py --region eu-north-1 --profile floor9 --env-file backend/.env
 ```
+
+Omit `--env-file` to enter the OpenAI key at a hidden terminal prompt. If using
+a different AWS profile, change `--profile` and select the same `AWS_PROFILE`
+when running `setup_aws.ps1`.
 
 This helper is create-only. Never overwrite `DATA_ENCRYPTION_KEYS` casually:
 existing evidence requires the original key ring. The platform backend team
