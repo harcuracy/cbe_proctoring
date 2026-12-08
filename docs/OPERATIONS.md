@@ -312,7 +312,7 @@ Ultralytics/model licensing terms for its intended use.
 
 Use human-reviewed pilots after engineering checks; activate production only
 after the evidence above is approved. Changing a boolean is not validation.
-No public deployment has been performed by these changes.
+See the [AWS guide](../deploy/aws/README.md) for engineering staging deployments.
 
 ## Repeatable checks
 
@@ -325,5 +325,5 @@ Tests use temporary SQLite databases, isolated keys and synthetic images, not
 the running service's sessions. Audit success means automated regressions pass;
 its `production_ready` field deliberately remains false while external gates
 are outstanding. PostgreSQL/Redis integration, container execution and capacity
-must be verified on a running staging stack; Docker's daemon was unavailable
-in the development environment during this change.
+must be verified on a running staging stack. GitHub Actions runs isolated
+regressions and CPU model-loading checks inside the deployable Linux image.

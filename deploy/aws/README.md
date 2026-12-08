@@ -75,8 +75,9 @@ the account returned is the one intended for deployment.
 Use your account's supported login method if it does not use Identity Center.
 Do not paste AWS credentials into chat or commit them. Setup requires an AWS
 identity allowed to provision the resources and IAM roles in these templates.
-The local default credentials were invalid when these files were prepared;
-no AWS resources have been created by this work.
+Select the intended profile explicitly and inspect existing stacks before
+provisioning. Resource status is recorded in AWS CloudFormation and deployment
+results are recorded in GitHub Actions.
 
 Create the runtime secret using your private OpenAI key. The helper checks
 your AWS login, prompts without echoing the key, creates fresh admin/encryption
@@ -161,6 +162,11 @@ site. `/exam.html` is the learner page. `ApiUrl` is the same address. The ALB
 routes website assets separately from API/WebSocket traffic, and CloudFront
 does not cache responses. The deploy role can publish both images to the same
 ECR repository using separate immutable tags. No extra website service is needed.
+
+Administrators sign in with `PROCTOR_API_KEY` from the
+`ai-proctor-staging/runtime` secret in AWS Secrets Manager. Retrieve it through
+your authorized AWS console/session; the deployment workflow never prints it.
+Learners use the scoped credentials issued for their exam attempts.
 
 Give teammates the runtime stack's `ApiUrl`. The backend
 creates AI sessions and sends exam rules; the frontend sends frames, displays
