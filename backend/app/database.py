@@ -5,15 +5,21 @@ from dotenv import load_dotenv
 import os
 from pathlib import Path
 from sqlalchemy import event
+from sqlalchemy.engine import make_url
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./proctoring.db")
+# SQLAlchemy 2.1 defaults bare PostgreSQL URLs to psycopg 3. This application
+# ships psycopg2, including for existing deployments with bare URLs.
+database_url = make_url(DATABASE_URL)
+if database_url.drivername == "postgresql":
+    database_url = database_url.set(drivername="postgresql+psycopg2")
 
 # SQLite requires check_same_thread=False for FastAPI concurrent request threads.
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 
-engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
+engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
 
 if DATABASE_URL.startswith("sqlite"):
     @event.listens_for(engine, "connect")
