@@ -212,7 +212,7 @@ To regenerate the CPU lock after a reviewed dependency update:
 
 ```powershell
 cd backend
-uv pip compile requirements.txt --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --torch-backend cpu --generate-hashes --no-emit-index-url --output-file requirements-linux-cpu.lock
+uv pip compile requirements.txt --python-version 3.12 --python-platform x86_64-manylinux_2_28 --torch-backend cpu --generate-hashes --no-emit-index-url --output-file requirements-linux-cpu.lock
 ```
 
 Install it using the CPU extra index and `--require-hashes`, as the Dockerfile

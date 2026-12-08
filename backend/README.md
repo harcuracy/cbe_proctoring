@@ -20,6 +20,11 @@ Local `.env`, `.venv`, database, evidence, backups and logs are private runtime
 files, excluded from Git. They were preserved when the service moved here.
 Model weights and their checksum remain beside the service configuration.
 
+Windows uses the existing MediaPipe 0.10.14 lock. The Linux CPU lock uses
+MediaPipe 0.10.21, which provides a Python 3.12 Linux wheel with the FaceMesh
+API required by this service. Regenerate Linux locks for glibc 2.28 or later;
+the Debian-based image satisfies that platform requirement.
+
 See the root [README](../README.md) for setup and start commands,
 [operations guide](../docs/OPERATIONS.md) for configuration/deployment,
 and [integration guide](../docs/INTEGRATION.md) for the API contract.

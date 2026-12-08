@@ -6,7 +6,9 @@ pydantic-settings
 python-dotenv
 python-multipart
 psycopg2-binary
-mediapipe==0.10.14
+# Preserve the tested Windows build; Linux Python 3.12 needs a newer wheel.
+mediapipe==0.10.14; sys_platform == "win32"
+mediapipe==0.10.21; sys_platform != "win32"
 opencv-python<4.11
 opencv-contrib-python<4.11
 numpy<2
