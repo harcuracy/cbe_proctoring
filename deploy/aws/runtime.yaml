@@ -8,6 +8,10 @@ Parameters:
   RuntimeSecretArn:
     Type: String
     Description: Secret JSON containing PROCTOR_API_KEY, DATA_ENCRYPTION_KEYS, OPENAI_API_KEY, VLM_ENABLED and EXAM_GENERATION_ENABLED.
+  CloudFrontPrefixListId:
+    Type: String
+    AllowedPattern: 'pl-[a-f0-9]+'
+    Description: Regional ID of the AWS-managed com.amazonaws.global.cloudfront.origin-facing prefix list; setup_aws.ps1 discovers it.
   Stage:
     Type: String
     Default: staging
@@ -115,7 +119,7 @@ Resources:
       GroupDescription: Internal ALB reached by CloudFront VPC origin ENIs
       VpcId: !Ref Vpc
       SecurityGroupIngress:
-        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 10.42.0.0/16}
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, SourcePrefixListId: !Ref CloudFrontPrefixListId}
       SecurityGroupEgress:
         - {IpProtocol: tcp, FromPort: 80, ToPort: 80, DestinationSecurityGroupId: !Ref TaskSecurityGroup}
         - {IpProtocol: tcp, FromPort: 8000, ToPort: 8000, DestinationSecurityGroupId: !Ref TaskSecurityGroup}

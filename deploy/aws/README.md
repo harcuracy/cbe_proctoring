@@ -112,6 +112,9 @@ Pass the ARN returned above to the setup script:
 ```
 
 It reuses an existing GitHub OIDC provider if the account already has one.
+It also discovers the region's CloudFront origin-facing managed prefix list
+and allows that source on the private load balancer. When deploying the
+template directly, pass its ID as `CloudFrontPrefixListId`.
 CloudFront/VPC origins and database creation can take several minutes. The
 stack initially has no running AI task: the first Actions deployment creates
 the service only after its database migration succeeds.

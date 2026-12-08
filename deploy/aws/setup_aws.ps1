@@ -38,7 +38,10 @@ try {
     elseif ($existingOidc.Count -gt 0) { $bootstrapParameters += "ExistingOidcProviderArn=$($existingOidc[0].Arn)" }
     & aws --region $Region --no-cli-pager cloudformation deploy --template-file deploy/aws/bootstrap.yaml --stack-name "$ProjectName-bootstrap" --capabilities CAPABILITY_NAMED_IAM --parameter-overrides @bootstrapParameters
     if ($LASTEXITCODE -ne 0) { throw 'Bootstrap stack deployment failed.' }
-    $runtimeParameters = @("ProjectName=$ProjectName", "RuntimeSecretArn=$RuntimeSecretArn", 'Stage=staging', "FrontendOrigin=$FrontendOrigin")
+    $prefixLists = Invoke-AwsJson -AwsArguments @('ec2', 'describe-managed-prefix-lists', '--filters', 'Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing')
+    $cloudFrontPrefix = @($prefixLists.PrefixLists)
+    if ($cloudFrontPrefix.Count -ne 1) { throw 'Could not identify the regional CloudFront origin-facing prefix list.' }
+    $runtimeParameters = @("ProjectName=$ProjectName", "RuntimeSecretArn=$RuntimeSecretArn", 'Stage=staging', "FrontendOrigin=$FrontendOrigin", "CloudFrontPrefixListId=$($cloudFrontPrefix[0].PrefixListId)")
     & aws --region $Region --no-cli-pager cloudformation deploy --template-file deploy/aws/runtime.yaml --stack-name "$ProjectName-runtime" --capabilities CAPABILITY_NAMED_IAM --parameter-overrides @runtimeParameters
     if ($LASTEXITCODE -ne 0) { throw 'Runtime stack deployment failed. Inspect CloudFormation events.' }
     $bootstrap = Invoke-AwsJson -AwsArguments @('cloudformation', 'describe-stacks', '--stack-name', "$ProjectName-bootstrap")
