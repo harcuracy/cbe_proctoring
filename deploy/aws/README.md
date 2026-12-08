@@ -7,7 +7,7 @@ to an Nginx container; API and WebSocket paths go to the Python container.
 Both run in one private ECS task. Teammates can also integrate directly using
 the same HTTPS/WSS URL and `docs/INTEGRATION.md`.
 
-The new setup defaults to engineering **staging in eu-north-1**. A purchased
+The new setup defaults to engineering **staging in us-east-1**. A purchased
 domain is not required: CloudFront supplies `https://…cloudfront.net` and
 routes to an internal ALB through a VPC origin. WebSocket headers and all API
 methods are forwarded; API responses and errors are not cached. Regional
@@ -64,7 +64,7 @@ aws sts get-caller-identity
 For a console account with AWS CLI 2.32 or later, use a dedicated profile:
 
 ```powershell
-aws login --profile floor9 --region eu-north-1
+aws login --profile floor9 --region us-east-1
 $env:AWS_PROFILE = 'floor9'
 aws sts get-caller-identity
 ```
@@ -88,7 +88,7 @@ for the console-based `aws login` credential provider. Reuse the verified key
 from the local private file without printing it or copying local admin/data keys:
 
 ```powershell
-uv run --with "boto3[crt]" --with python-dotenv python deploy/aws/create_secret.py --region eu-north-1 --profile floor9 --env-file backend/.env
+uv run --with "boto3[crt]" --with python-dotenv python deploy/aws/create_secret.py --region us-east-1 --profile floor9 --env-file backend/.env
 ```
 
 Omit `--env-file` to enter the OpenAI key at a hidden terminal prompt. If using
@@ -107,7 +107,7 @@ existing key values before deploying. Secrets are never baked into either image.
 Pass the ARN returned above to the setup script:
 
 ```powershell
-.\deploy\aws\setup_aws.ps1 -Region eu-north-1 -RuntimeSecretArn 'YOUR_SECRET_ARN'
+.\deploy\aws\setup_aws.ps1 -Region us-east-1 -RuntimeSecretArn 'YOUR_SECRET_ARN'
 ```
 
 It reuses an existing GitHub OIDC provider if the account already has one.
@@ -136,7 +136,7 @@ Repository: `harcuracy/cbe_proctoring`.
 
    | Variable | Value |
    |---|---|
-   | `AWS_REGION` | `eu-north-1` |
+   | `AWS_REGION` | `us-east-1` |
    | `AWS_ROLE_ARN` | Bootstrap stack's `DeployRoleArn` |
    | `ECR_REPOSITORY` | `ai-proctor-staging` |
    | `AWS_STACK_NAME` | `ai-proctor-staging-runtime` |

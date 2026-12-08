@@ -1,5 +1,5 @@
 param(
-    [string]$Region = 'eu-north-1',
+    [string]$Region = 'us-east-1',
     [ValidatePattern('^[a-z][a-z0-9-]{2,25}$')][string]$ProjectName = 'ai-proctor-staging',
     [ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$GitHubRepository = 'harcuracy/cbe_proctoring',
     [Parameter(Mandatory = $true)][string]$RuntimeSecretArn,
