@@ -65,7 +65,7 @@ jobs:
             --health-cmd='pg_isready -U proctor -d proctoring' \
             --health-interval=2s --health-timeout=3s --health-retries=30 \
             postgres:16-bookworm
-          for attempt in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             if [ "$(docker inspect --format '{{.State.Health.Status}}' migration-db)" = healthy ]; then break; fi
             sleep 2
           done
