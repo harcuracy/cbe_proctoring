@@ -10,7 +10,7 @@ Base URL: `https://dewv42evtpuvi.cloudfront.net`
    secret `ai-proctor-staging/runtime`. Keep it in your local/private Postman values.
    The exported files contain no credentials. Do not share an environment after
    adding credentials, session tokens, or private exam responses.
-4. Send individual requests in the workflow order below. All 63 documented HTTP
+4. Send individual requests in the workflow order below. All 64 documented HTTP
    operations are included, with example bodies generated from the API schema.
    Replace sample identifiers and fields with the test data required by each flow.
 
@@ -39,7 +39,7 @@ The collection also supports these explicit environment switches:
 |---|---|
 | `allow_writes` | Non-GET requests; defaults to false |
 | `allow_settings_changes` | Saving scoring/default-policy settings; defaults to false |
-| `allow_ai_calls` | Hosted exam generation requests; defaults to false |
+| `allow_ai_calls` | Hosted generation and PDF/text embedding requests; defaults to false |
 | `allow_delete` | Deleting the selected session; defaults to false |
 
 Disabled operations are skipped by the request's pre-request script. Reading
@@ -54,8 +54,20 @@ This may incur provider usage charges. The response is saved as `exam_draft` for
 controlled delivery.
 
 The `/knowledge/*` generation, PDF and indexing operations need Qdrant and the
-matching embedding configuration. That connection is not configured on this AWS
-deployment; expect a configuration error for dependent operations.
+matching embedding configuration. Use **GET /knowledge/status** and
+**POST /knowledge/connection-check** to check the deployed configuration.
+
+For platform lesson text, enable `allow_writes` and `allow_ai_calls`, then send
+**PUT /knowledge/lessons** with the course ID, lesson ID, title and full text.
+This replaces that lesson's previous indexed content, including any PDF sources
+tagged with those same IDs. Retry the same body to check stable document IDs;
+change the text to test a replacement using a synthetic course. Text ingestion
+must be enabled in the backend. No PDF is required.
+
+Next send **PUT /knowledge/learners/{candidate_id}/progress** with the full set
+of verified completed courses/lessons, then create a generation job. Content
+sync alone does not mark any learner complete. See `../COURSE_KNOWLEDGE.md` for
+the integration contract and limits.
 
 For controlled delivery, first obtain a saved course exam and set `exam_id`.
 Read **GET /exam-attempts/default-policy**, then **POST /exam-attempts**; the

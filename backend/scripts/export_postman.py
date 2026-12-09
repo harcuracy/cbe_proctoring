@@ -113,6 +113,8 @@ def main():
                 pre += ["if (pm.environment.get('allow_delete') !== 'true') pm.execution.skipRequest();"]
             if path in ('/exams/generate', '/knowledge/generate-exam', '/knowledge/generation-jobs', '/knowledge/generation-jobs/batch') and method == 'post':
                 pre += ["if (pm.environment.get('allow_ai_calls') !== 'true') pm.execution.skipRequest();"]
+            if (path == '/knowledge/lessons' and method == 'put') or (path == '/knowledge/pdf' and method == 'post'):
+                pre += ["if (pm.environment.get('allow_ai_calls') !== 'true') pm.execution.skipRequest();"]
             if path.startswith('/demo-exams'):
                 request['description'] += '\nDevelopment-only: disabled on the AWS deployment.'
             tests = ["pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",

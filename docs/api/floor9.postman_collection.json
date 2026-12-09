@@ -1736,7 +1736,62 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.environment.get('allow_writes') !== 'true') pm.execution.skipRequest();"
+                  "if (pm.environment.get('allow_writes') !== 'true') pm.execution.skipRequest();",
+                  "if (pm.environment.get('allow_ai_calls') !== 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PUT /knowledge/lessons",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/knowledge/lessons",
+            "description": "Index plain text from a trusted learning platform, replacing this lesson's previous sources.\n\nIdentical retries use stable point IDs. Publish the full current lesson and wait\nfor success before requesting an exam. This does not mark any learner complete.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"synthetic-python\",\n  \"lesson_id\": \"synthetic-lists\",\n  \"title\": \"Synthetic Python course\",\n  \"content\": \"Python lists are ordered mutable collections. Indexes start at zero. The append method adds an item at the end.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get('allow_writes') !== 'true') pm.execution.skipRequest();",
+                  "if (pm.environment.get('allow_ai_calls') !== 'true') pm.execution.skipRequest();"
                 ]
               }
             },

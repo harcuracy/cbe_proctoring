@@ -2988,6 +2988,66 @@
         }
       }
     },
+    "/knowledge/lessons": {
+      "put": {
+        "tags": [
+          "Course Knowledge"
+        ],
+        "summary": "Sync Lesson",
+        "description": "Index plain text from a trusted learning platform, replacing this lesson's previous sources.\n\nIdentical retries use stable point IDs. Publish the full current lesson and wait\nfor success before requesting an exam. This does not mark any learner complete.",
+        "operationId": "sync_lesson_knowledge_lessons_put",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LessonText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonIndexed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/knowledge/generation-jobs": {
       "post": {
         "tags": [
@@ -5655,7 +5715,7 @@
           "roll_deg": {
             "type": "number",
             "title": "Roll Deg",
-            "default": 0
+            "default": 0.0
           },
           "gaze_ratio": {
             "type": "number",
@@ -5664,7 +5724,7 @@
           "mar": {
             "type": "number",
             "title": "Mar",
-            "default": 0
+            "default": 0.0
           },
           "events_triggered": {
             "items": {
@@ -6053,6 +6113,72 @@
           "course_ids"
         ],
         "title": "KnowledgeExamRequest"
+      },
+      "LessonIndexed": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "lesson_id": {
+            "type": "string",
+            "title": "Lesson Id"
+          },
+          "chunks_indexed": {
+            "type": "integer",
+            "title": "Chunks Indexed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_id",
+          "course_id",
+          "lesson_id",
+          "chunks_indexed"
+        ],
+        "title": "LessonIndexed"
+      },
+      "LessonText": {
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Course Id"
+          },
+          "lesson_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Lesson Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 250000,
+            "minLength": 40,
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "course_id",
+          "lesson_id",
+          "title",
+          "content"
+        ],
+        "title": "LessonText"
       },
       "ManualOffenseRequest": {
         "properties": {

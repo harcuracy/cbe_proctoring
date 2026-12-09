@@ -31,6 +31,7 @@ class KnowledgeSecretTests(unittest.TestCase):
 
     def test_invalid_configuration_is_rejected_before_secret_write(self):
         for overrides in ({'QDRANT_API_KEY': ''}, {'QDRANT_URL': 'http://vectors.example'},
-                {'RAG_EMBEDDING_DIMENSIONS': '0'}, {'COURSE_PDF_UPLOAD_ENABLED': 'yes'}, {'GEMINI_API_KEY': ''}):
+                {'RAG_EMBEDDING_DIMENSIONS': '0'}, {'COURSE_PDF_UPLOAD_ENABLED': 'yes'},
+                {'COURSE_TEXT_INGESTION_ENABLED': 'yes'}, {'GEMINI_API_KEY': ''}):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 merge(self.existing, {**self.source, **overrides}, include_provider=True)

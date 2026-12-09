@@ -88,6 +88,50 @@ credentials or the model used by previously indexed vectors.
 
 ## Trusted progress and generation
 
+### Sync lesson text without PDFs
+
+A platform that stores lesson text can send it directly from its trusted backend.
+Enable `COURSE_TEXT_INGESTION_ENABLED=true` for a collection this service may write.
+The PDF flag is independent; text sync works with PDF ingestion disabled.
+
+```http
+PUT /knowledge/lessons
+X-API-Key: <organization administrator key>
+Content-Type: application/json
+
+{
+  "course_id": "ML101",
+  "lesson_id": "ML101-01.01",
+  "title": "What is Machine Learning?",
+  "content": "Machine learning finds patterns in examples. A model learns from training data and is evaluated on separate examples it has not seen during training."
+}
+```
+
+The response contains `document_id`, `course_id`, `lesson_id` and `chunks_indexed`.
+Send the complete current lesson as plain UTF-8 text, 40-250,000 characters.
+HTML, URLs and attachments are not converted or fetched. Code indentation and
+source text are preserved; Windows line endings are normalized. Text sources
+have no PDF page number.
+
+This PUT replaces **all indexed sources for that organization/course/lesson**,
+including prior PDFs tagged with the same lesson. Identical retries keep the same
+point IDs. New embeddings and chunks are prepared before old chunks are retired;
+an embedding failure leaves existing sources intact. Concurrent PDF/text writes
+to the same lesson return 409 with `Retry-After`. Different lessons can sync
+independently. The endpoint allows 20 sync requests per organization per minute;
+429 responses include `Retry-After`.
+
+On course publication or an edit, fetch the current lesson from the platform and
+sync it. Wait for a successful response before requesting exams. The update spans
+multiple Qdrant writes, so readers during an update can briefly see both revisions.
+If a write or cleanup fails, retry the complete current lesson. Process events in
+order per lesson and fetch the latest source rather than replaying stale text.
+
+Syncing content does not enroll a learner or mark lessons complete. After verified
+completion, separately send the full current progress document to the endpoint
+below. The receiving APIs are ready for integration; installing webhook handlers
+in the learning platform is a separate step.
+
 After verifying enrollment and studied lessons, the platform backend calls:
 
 ```http

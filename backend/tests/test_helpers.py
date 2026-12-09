@@ -15,6 +15,7 @@ os.environ["EXAM_GENERATION_ENABLED"] = "false"
 os.environ["DEMO_EXAMS_ENABLED"] = "false"
 os.environ["COURSE_KNOWLEDGE_ENABLED"] = "false"
 os.environ["COURSE_PDF_UPLOAD_ENABLED"] = "false"
+os.environ["COURSE_TEXT_INGESTION_ENABLED"] = "false"
 
 temporary = tempfile.TemporaryDirectory(prefix="proctor-tests-")
 ADMIN_KEY = "test-administrator-" + "a" * 40

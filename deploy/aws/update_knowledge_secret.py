@@ -12,7 +12,8 @@ def merge(existing, source, include_provider=False):
     selected = set(KNOWLEDGE_DEFAULTS) | (set(PROVIDER_DEFAULTS) if include_provider else set())
     for name, default in RUNTIME_DEFAULTS.items():
         values[name] = source[name] if name in selected and source.get(name) is not None else values.get(name, default)
-    if values['COURSE_KNOWLEDGE_ENABLED'] not in ('true', 'false') or values['COURSE_PDF_UPLOAD_ENABLED'] not in ('true', 'false'):
+    if any(values[name] not in ('true', 'false') for name in
+            ('COURSE_KNOWLEDGE_ENABLED', 'COURSE_PDF_UPLOAD_ENABLED', 'COURSE_TEXT_INGESTION_ENABLED')):
         raise ValueError('Knowledge enable flags must be true or false')
     if values['COURSE_KNOWLEDGE_ENABLED'] == 'true':
         for name in ('QDRANT_URL', 'QDRANT_API_KEY', 'QDRANT_COLLECTION', 'RAG_EMBEDDING_MODEL'):

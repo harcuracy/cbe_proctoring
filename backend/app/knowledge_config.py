@@ -44,6 +44,7 @@ class KnowledgeSettings:
     similarity_threshold: float = 0.92
     reuse_policy: str = "learner"
     question_collection: str = ""
+    text_ingestion_enabled: bool = False
 
     @property
     def missing(self):
@@ -66,7 +67,8 @@ def settings():
         pdf_upload_enabled=flag("COURSE_PDF_UPLOAD_ENABLED"), timeout_seconds=int(os.getenv("RAG_TIMEOUT_SECONDS", "30")),
         similarity_threshold=float(os.getenv("EXAM_REPEAT_SIMILARITY", "0.92")),
         reuse_policy=os.getenv("EXAM_QUESTION_REUSE_POLICY", "learner").strip(),
-        question_collection=os.getenv("QDRANT_QUESTION_COLLECTION", "").strip())
+        question_collection=os.getenv("QDRANT_QUESTION_COLLECTION", "").strip(),
+        text_ingestion_enabled=flag("COURSE_TEXT_INGESTION_ENABLED"))
     if not 1 <= config.dimensions <= 4096 or not 5 <= config.timeout_seconds <= 60 or not 0.80 <= config.similarity_threshold <= 0.99:
         raise ValueError("Knowledge dimensions, timeout or similarity threshold is outside its supported range")
     if config.qdrant_url:

@@ -11,7 +11,7 @@ from difflib import SequenceMatcher
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from pydantic import Field, model_validator
+from pydantic import Field, StringConstraints, model_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,7 @@ from app.exam_generation import (CodingLanguage, CourseId, Difficulty, ExamReque
 from app.knowledge_config import settings
 from app.knowledge_provider import check_collection, embed, embedding_signature, qdrant, retrieve
 from app.pdf_extract import MAX_PDF_BYTES
+from app.lesson_text import chunks as text_chunks
 from app.request_limits import allowed
 from app.settings import SERVICE_DIR
 from app.vlm_provider import ProviderError
@@ -71,6 +72,30 @@ class KnowledgeExamRequest(StrictModel):
         if len(set(self.course_ids)) != len(self.course_ids) or self.question_count < len(self.course_ids):
             raise ValueError("Select distinct courses and at least one question per course")
         return self
+
+
+class LessonText(StrictModel):
+    course_id: CourseId
+    lesson_id: CourseId
+    title: Annotated[str, Field(min_length=1, max_length=200)]
+    content: Annotated[str, StringConstraints(strip_whitespace=False, min_length=40, max_length=250000)]
+
+    @model_validator(mode="after")
+    def usable_text(self):
+        if len(self.content.strip()) < 40 or "\x00" in self.content:
+            raise ValueError("Provide at least 40 characters of plain lesson text without null bytes")
+        try:
+            self.content.encode("utf-8")
+        except UnicodeError:
+            raise ValueError("Lesson text must be valid UTF-8") from None
+        return self
+
+
+class LessonIndexed(StrictModel):
+    document_id: str
+    course_id: str
+    lesson_id: str
+    chunks_indexed: int
 
 
 def sealed(value):
@@ -130,6 +155,7 @@ def status(principal=Depends(require_admin)):
             "provider": "qdrant", "collection": config.collection, "vector_name": config.vector_name,
             "embedding_model": config.embedding_model, "dimensions": config.dimensions,
             "pdf_upload_enabled": config.pdf_upload_enabled, "repeat_similarity_threshold": config.similarity_threshold,
+            "text_ingestion_enabled": config.text_ingestion_enabled,
             "question_reuse_policy": config.reuse_policy, "question_collection": config.question_collection,
             "payload_keys": {"text": config.text_key, "title": config.title_key, "organization": config.organization_key,
                              "course": config.course_key, "lesson": config.lesson_key}}
@@ -396,7 +422,7 @@ async def extract_pdf(data):
 async def upload_pdf(course_id: Annotated[str, Form(min_length=1, max_length=128)],
                      lesson_id: Annotated[str, Form(min_length=1, max_length=128)],
                      title: Annotated[str, Form(min_length=1, max_length=200)],
-                     file: UploadFile = File(...), principal=Depends(require_admin)):
+                     file: UploadFile = File(...), principal=Depends(require_admin), db: Session = Depends(get_db)):
     config = configured()
     if not config.pdf_upload_enabled:
         raise HTTPException(403, "PDF ingestion is disabled. Enable COURSE_PDF_UPLOAD_ENABLED only for a collection this service may write to")
@@ -411,23 +437,87 @@ async def upload_pdf(course_id: Annotated[str, Form(min_length=1, max_length=128
     if not data.startswith(b"%PDF-"):
         raise HTTPException(422, "Select a valid PDF")
     chunks = await extract_pdf(data)
+    indexed = await index_source(config, principal.organization_id, course_id, lesson_id, title,
+        chunks, hashlib.sha256(data).hexdigest(), db)
+    return {**indexed, "pages_with_text": len({chunk["page"] for chunk in chunks})}
+
+
+@router.put("/lessons", response_model=LessonIndexed)
+async def sync_lesson(request: LessonText, principal=Depends(require_admin), db: Session = Depends(get_db)):
+    """Index plain text from a trusted learning platform, replacing this lesson's previous sources.
+
+    Identical retries use stable point IDs. Publish the full current lesson and wait
+    for success before requesting an exam. This does not mark any learner complete.
+    """
+    config = configured()
+    if not config.text_ingestion_enabled:
+        raise HTTPException(403, "Text ingestion is disabled. Enable COURSE_TEXT_INGESTION_ENABLED for a writable collection")
+    if not await asyncio.to_thread(allowed, "knowledge-text:" + principal.organization_id, 20):
+        raise HTTPException(429, "Lesson sync rate limit exceeded", headers={"Retry-After": "60"})
+    try:
+        text, chunks = text_chunks(request.content)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return await index_source(config, principal.organization_id, request.course_id, request.lesson_id,
+        request.title, chunks, hashlib.sha256(text.encode("utf-8")).hexdigest(), db, replace_lesson=True)
+
+
+def source_lease_key(course_id, lesson_id):
+    return "content:" + hashlib.sha256(json.dumps([course_id, lesson_id], ensure_ascii=False).encode()).hexdigest()
+
+
+def renew_source_lease(db, organization, identity, token):
+    current = datetime.utcnow()
+    changed = db.query(ExamGenerationLease).filter_by(organization_id=organization, candidate_id=identity,
+        token=token).filter(ExamGenerationLease.expires_at > current).update(
+            {"expires_at": current + timedelta(minutes=10)}, synchronize_session=False)
+    db.commit()
+    if changed != 1:
+        raise HTTPException(409, "Lesson sync lease expired; retry the current lesson", headers={"Retry-After": "5"})
+
+
+def completed_write(result):
+    if not isinstance(result, dict) or not isinstance(result.get("result"), dict) or result["result"].get("status") != "completed":
+        raise ProviderError("qdrant_write_not_completed", True)
+
+
+async def index_source(config, organization, course_id, lesson_id, title, chunks, document_id, db, *, replace_lesson=False):
+    # Serialize both PDF and text writers for a lesson across service processes.
+    identity = source_lease_key(course_id, lesson_id)
+    try:
+        token = lease(db, organization, identity)
+    except HTTPException as exc:
+        if exc.status_code == 409:
+            raise HTTPException(409, "This lesson is already being indexed; retry shortly", headers={"Retry-After": "5"}) from None
+        raise
     try:
         await check_collection(config)
         vectors = await embed(config, [chunk["text"] for chunk in chunks])
-        # Stable IDs make retrying an upload idempotent. Never overwrite other courses/tenants.
-        document_id = hashlib.sha256(data).hexdigest()
+        # Prepare every embedding before writing; existing content survives embedding failures.
         points = []
         for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True)):
-            identity = json.dumps([principal.organization_id, course_id, lesson_id, document_id, index], ensure_ascii=False)
-            point_id = str(uuid.uuid5(uuid.NAMESPACE_URL, identity))
+            point_identity = json.dumps([organization, course_id, lesson_id, document_id, index], ensure_ascii=False)
+            point_id = str(uuid.uuid5(uuid.NAMESPACE_URL, point_identity))
             points.append({"id": point_id, "vector": {config.vector_name: vector} if config.vector_name else vector,
-                "payload": {config.organization_key: principal.organization_id, config.course_key: course_id,
+                "payload": {config.organization_key: organization, config.course_key: course_id,
                     config.lesson_key: lesson_id, config.title_key: title, config.text_key: chunk["text"],
                     "document_id": document_id, "page": chunk["page"], "embedding_model": config.embedding_model}})
-        result = await qdrant(config, "PUT", "/points?wait=true", {"points": points})
-        if not isinstance(result, dict) or not isinstance(result.get("result"), dict) or result["result"].get("status") != "completed":
-            raise ProviderError("qdrant_write_not_completed", True)
+        for start in range(0, len(points), 24):
+            renew_source_lease(db, organization, identity, token)
+            completed_write(await qdrant(config, "PUT", "/points?wait=true&ordering=strong", {"points": points[start:start + 24]}))
+        if replace_lesson:
+            renew_source_lease(db, organization, identity, token)
+            # Retire old revisions only after all new chunks are confirmed stored.
+            # These three scope predicates are mandatory even when IDs are stable.
+            scope = {"must": [
+                {"key": config.organization_key, "match": {"value": organization}},
+                {"key": config.course_key, "match": {"value": course_id}},
+                {"key": config.lesson_key, "match": {"value": lesson_id}},
+            ], "must_not": [{"has_id": [point["id"] for point in points]}]}
+            completed_write(await qdrant(config, "POST", "/points/delete?wait=true&ordering=strong", {"filter": scope}))
         return {"document_id": document_id, "course_id": course_id, "lesson_id": lesson_id,
-                "chunks_indexed": len(points), "pages_with_text": len({chunk["page"] for chunk in chunks})}
+                "chunks_indexed": len(points)}
     except ProviderError as exc:
         raise remote_error(exc) from None
+    finally:
+        release(db, organization, identity, token)
