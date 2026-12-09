@@ -23,7 +23,7 @@ def check_site(base_url):
     base_url = base_url.rstrip('/') + '/'
     origin = urlsplit(base_url)
     assets = set()
-    for page in ('', 'index.html', 'exam.html'):
+    for page in ('', 'index.html', 'exam.html', 'camera.html'):
         url = urljoin(base_url, page)
         with urlopen(url, timeout=30) as response:
             if response.status != 200 or response.headers.get_content_type() != 'text/html':
@@ -66,7 +66,7 @@ def check_site(base_url):
         except HTTPError as error:
             if error.code not in (403, 404):
                 raise
-    print('Website checks passed: both pages, bundled assets, local monitoring assets and excluded development paths.')
+    print('Website checks passed: exam, phone-camera and admin pages, bundled assets, monitoring assets and excluded development paths.')
 
 
 if __name__ == '__main__':

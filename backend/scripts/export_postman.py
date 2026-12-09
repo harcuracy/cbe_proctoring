@@ -39,6 +39,8 @@ def example(schema, name='', depth=0):
         'review_reference': 'synthetic-review-reference', 'description': 'Synthetic endpoint observation',
         'content': 'Python lists are ordered mutable collections. Indexes start at zero. The append method adds an item at the end.',
         'title': 'Synthetic Python course', 'course_id': 'synthetic-python', 'lesson_id': 'synthetic-lists'}
+    values.update({'code': '{{camera_code}}', 'claim_id': '{{camera_claim_id}}',
+                   'sdp': 'v=0\r\nReplace with a real browser-generated session description\r\n'})
     if name in values:
         return values[name]
     if schema.get('format') == 'binary':
@@ -71,6 +73,10 @@ def main():
                        or path.endswith('/violation') or ('/demo-exams/' in path))
             header = [] if public else [{'key': 'X-Session-Token' if learner else 'X-API-Key',
                                         'value': '{{session_token}}' if learner else '{{api_key}}', 'type': 'text'}]
+            if path.startswith('/second-cameras/'):
+                header = [] if path.endswith('/claim') else [{'key': 'X-Camera-Token', 'value': '{{camera_token}}', 'type': 'text'}]
+                if path.endswith('/frame'):
+                    header.append({'key': 'X-Camera-Challenge', 'value': '{{camera_challenge}}', 'type': 'text'})
             if path.endswith('/analyze-frame'):
                 header.append({'key': 'X-Frame-Challenge', 'value': '{{frame_challenge}}', 'type': 'text'})
             request = {'method': method.upper(), 'header': header, 'url': url,
@@ -90,6 +96,8 @@ def main():
                     body['question_count'] = 2
                 if path.endswith('/signals'):
                     body['event_id'] = '{{$guid}}'
+                if path.endswith('/second-camera/answer'):
+                    body['type'] = 'answer'
                 if path == '/exam-attempts' and method == 'post':
                     body = {'exam_id': '{{exam_id}}', 'candidate_name': 'Synthetic test learner',
                         'privacy_notice_version': 'synthetic-test-v1', 'lawful_basis_reference': 'synthetic-endpoint-test',
@@ -126,6 +134,13 @@ def main():
                           "  if (data.attempt_id) pm.environment.set('attempt_id', data.attempt_id);"]
             if path.endswith('/frame-challenge'):
                 tests += ["  pm.environment.set('frame_challenge', data.challenge);"]
+            if path.endswith('/second-camera/pair'):
+                tests += ["  pm.environment.set('pair_id', data.pair_id);",
+                          "  pm.environment.set('camera_code', decodeURIComponent(data.camera_path.split('&code=')[1]));"]
+            if path.startswith('/second-cameras/') and path.endswith('/claim'):
+                tests += ["  pm.environment.set('camera_token', data.camera_token);"]
+            if path.startswith('/second-cameras/') and path.endswith('/challenge'):
+                tests += ["  pm.environment.set('camera_challenge', data.challenge);"]
             if path == '/exam-attempts/default-policy' and method == 'get':
                 tests += ["  pm.environment.set('default_policy_version', String(data.version));",
                           "  pm.environment.set('default_policy_document', JSON.stringify(data));"]
@@ -145,10 +160,12 @@ def main():
         'session_id': '', 'frame_challenge': '', 'candidate_id': 'synthetic-postman-learner',
         'exam_id': '', 'attempt_id': '', 'event_id': '', 'review_id': '', 'proposal_id': '', 'frame_index': '0',
         'job_id': '', 'client_id': '11111111-1111-4111-8111-111111111111', 'default_policy_version': '0',
+        'pair_id': '', 'camera_token': '', 'camera_code': '', 'camera_challenge': '',
+        'camera_claim_id': '11111111-1111-4111-8111-111111111112',
         'default_policy_document': '', 'exam_draft': '', 'allow_writes': 'false', 'allow_settings_changes': 'false',
         'allow_delete': 'false', 'allow_ai_calls': 'false'}
     environment = {'name': 'Floor9 AWS — local values', 'values': [
-        {'key': key, 'value': value, 'type': 'secret' if key in ('api_key', 'session_token') else 'default', 'enabled': True}
+        {'key': key, 'value': value, 'type': 'secret' if key in ('api_key', 'session_token', 'camera_token', 'camera_code', 'camera_challenge') else 'default', 'enabled': True}
         for key, value in variables.items()], '_postman_variable_scope': 'environment'}
     DESTINATION.mkdir(parents=True, exist_ok=True)
     for name, value in [('floor9.postman_collection.json', collection), ('floor9.postman_environment.json', environment)]:

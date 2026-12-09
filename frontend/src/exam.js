@@ -1,9 +1,11 @@
 import {analyzeFrame} from './lib/api-client.mjs';
 import {blockedShortcut, computerSupported, liveTrack} from './lib/exam-guards.mjs';
+import {DeskCamera} from './lib/second-camera.mjs';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'floor9-exam-access-v1';
 let attempt, token, clientId, media, detector, lockRelease;
+let phoneCamera;
 let tail = Promise.resolve(), saveTimer, heartbeatTimer, frameTimer, clockTimer;
 let remainingAtSync = 0, syncAt = 0, localAnswers = {}, dirty = false, speechActive = false;
 let lastVoiceAt = -Infinity, lastVadFrame = 0, lastCameraAt = 0, equipmentReady = false, joined = false, away = false, stopped = false, deadlineSyncing = false;
@@ -33,8 +35,12 @@ function requirements() {
 }
 function canAnswer() {
   const state = requirements();
-  return active() && remaining() > 0 && joined && equipmentReady && performance.now() - lastCameraAt <= 20000 &&
+  return active() && remaining() > 0 && joined && equipmentReady && (!attempt.policy.second_camera_required || phoneCamera?.ready) && performance.now() - lastCameraAt <= 20000 &&
     Object.entries(state).every(([name, value]) => name === 'client_id' || value);
+}
+function updateStartButton() {
+  $('start-exam').disabled = !equipmentReady || !$('rules-agreed').checked || (attempt?.policy.second_camera_required && !phoneCamera?.ready);
+  lockAnswers();
 }
 function lockAnswers() {
   const locked = !canAnswer();
@@ -191,6 +197,10 @@ async function fullscreen() {
 }
 function interrupt(message) {
   if (!active() || !joined) return;
+  if (attempt.policy.second_camera_required && !phoneCamera?.ready) {
+    $('interruption-phone-camera').appendChild($('phone-camera-section'));
+    message = 'Restore the phone camera and confirm its desk view. The exam timer continues.';
+  }
   lockAnswers();
   $('interruption-detail').textContent = message || 'Answers are locked while camera, microphone, focus or fullscreen requirements are not met. The timer continues.';
   if (!$('exam-interruption').open) $('exam-interruption').showModal();
@@ -223,6 +233,7 @@ async function frames() {
 }
 function runtime() {
   joined = true;
+  if (phoneCamera) $('runtime-phone-camera').appendChild($('phone-camera-section'));
   document.querySelector('.candidate-monitor h2').after($('candidate-camera'));
   $('exam-preflight').hidden = true; $('candidate-runtime').hidden = false;
   renderQuestions();
@@ -252,6 +263,10 @@ async function stopMedia() {
 }
 function stop() {
   stopped = true; equipmentReady = false; joined = false;
+  if (phoneCamera) {
+    phoneCamera.stop();
+    void fetch(path('/second-camera/revoke'), {method: 'POST', headers: {'X-Session-Token': token}, keepalive: true}).catch(() => {});
+  }
   clearTimeout(heartbeatTimer); clearTimeout(frameTimer); clearInterval(clockTimer); clearTimeout(saveTimer);
   void stopMedia().catch(() => {}); navigator.keyboard?.unlock(); lockRelease?.(); lockRelease = null;
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -277,6 +292,18 @@ async function connect(access) {
   if (!['ready', 'active'].includes(data.status)) return;
   sessionStorage.setItem(storageKey, JSON.stringify({id: data.attempt_id, token, clientId}));
   $('exam-preflight').hidden = false;
+  if (data.policy.second_camera_required) {
+    $('phone-camera-section').hidden = false;
+    phoneCamera = new DeskCamera({request, path, clientId, canvas: $('phone-camera-qr'), video: $('desk-camera-video'),
+      image: $('desk-camera-image'), status: $('desk-camera-status'), confirmButton: $('confirm-phone-camera'),
+      fetchImage: async () => {
+        const response = await fetch(path('/second-camera/frame'), {headers: {'X-Session-Token': token}, cache: 'no-store', signal: AbortSignal.timeout(8000)});
+        if (!response.ok) throw new Error('Waiting for a phone-camera image.');
+        return response.blob();
+      }, onChange: () => { updateStartButton(); if (joined && active() && !phoneCamera?.ready) interrupt(); }});
+    await phoneCamera.start();
+    if (!phoneCamera.current?.pair_id) await phoneCamera.pair();
+  }
   $('preflight-title').textContent = data.title;
   $('exam-details').textContent = `${data.question_count} questions · ${data.duration_minutes} minutes · Learner ${data.candidate_id}${data.status === 'active' ? ' · Timer already running; restore monitoring now.' : ''}`;
   $('voice-rules').textContent = data.policy.voice_monitoring
@@ -300,18 +327,29 @@ $('access-form').addEventListener('submit', async event => {
 });
 $('check-equipment').addEventListener('click', async () => {
   $('check-equipment').disabled = true; $('equipment-status').textContent = 'Checking camera, microphone and local voice detector…';
-  try { await equipment(); $('equipment-status').textContent = 'Camera and microphone ready. Voice monitoring runs on this device.'; $('start-exam').disabled = !$('rules-agreed').checked; }
+  try { await equipment(); $('equipment-status').textContent = 'Camera and microphone ready. Voice monitoring runs on this device.'; updateStartButton(); }
   catch (error) { $('equipment-status').textContent = `Equipment check failed: ${error.message}`; await stopMedia(); lockRelease?.(); lockRelease = null; }
   finally { $('check-equipment').disabled = false; }
 });
-$('rules-agreed').addEventListener('change', () => { $('start-exam').disabled = !equipmentReady || !$('rules-agreed').checked; });
+$('rules-agreed').addEventListener('change', updateStartButton);
+$('refresh-phone-code').addEventListener('click', async () => {
+  if (!phoneCamera) return;
+  if (phoneCamera.ready && !confirm('Replace the connected phone camera? You will need to scan and confirm the new code.')) return;
+  $('refresh-phone-code').disabled = true;
+  try { await phoneCamera.pair(); } catch (error) { notice(error.message, true); }
+  finally { $('refresh-phone-code').disabled = false; }
+});
+$('confirm-phone-camera').addEventListener('click', async () => {
+  try { await phoneCamera?.confirm(); } catch (error) { notice(error.message, true); }
+});
 $('start-exam').addEventListener('click', async () => {
   $('start-exam').disabled = true;
   try {
     await fullscreen();
+    await queue(cameraFrame);
     const {data} = await queue(() => request(path('/start'), {method: 'POST', body: requirements()}));
     apply(data); if (active()) { runtime(); notice(); }
-  } catch (error) { notice(error.message, true); $('start-exam').disabled = false; }
+  } catch (error) { notice(error.message, true); updateStartButton(); }
 });
 $('restore-exam').addEventListener('click', async () => {
   $('restore-exam').disabled = true;
@@ -322,7 +360,7 @@ $('restore-exam').addEventListener('click', async () => {
     away = false;
     await signal('attention_restored');
     const {data} = await queue(() => request(path('/heartbeat'), {method: 'POST', body: requirements()})); apply(data);
-    if (active() && canAnswer()) { $('exam-interruption').close(); lockAnswers(); notice(); }
+    if (active() && canAnswer()) { $('exam-interruption').close(); if (phoneCamera) $('runtime-phone-camera').appendChild($('phone-camera-section')); lockAnswers(); notice(); }
   } catch (error) { $('interruption-detail').textContent = error.message; }
   finally { $('restore-exam').disabled = false; }
 });

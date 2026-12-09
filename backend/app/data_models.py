@@ -186,6 +186,29 @@ class ExamAttemptSignal(Base):
     attempt_id = Column(String(32), ForeignKey("course_exam_attempts.id", ondelete="CASCADE"), nullable=False, index=True)
 
 
+class SecondCamera(Base):
+    __tablename__ = "exam_second_cameras"
+    id = Column(String(32), primary_key=True)
+    attempt_id = Column(String(32), ForeignKey("course_exam_attempts.id", ondelete="CASCADE"), nullable=False, unique=True)
+    session_id = Column(Integer, ForeignKey("proctor_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_id = Column(Integer, nullable=False, default=1)
+    __mapper_args__ = {"version_id_col": version_id}
+    desktop_client_id = Column(String(36), nullable=False)
+    code_hash = Column(String(64), nullable=True)
+    code_expires_at = Column(DateTime, nullable=False)
+    claim_hash = Column(String(64), nullable=True)
+    token_hash = Column(String(64), nullable=True)
+    token_encrypted = Column(Text, nullable=True)
+    session_token_hash = Column(String(64), nullable=False)
+    challenge_hash = Column(String(64), nullable=True)
+    challenge_expires_at = Column(DateTime, nullable=True)
+    confirmed_at = Column(DateTime, nullable=True)
+    last_frame_at = Column(DateTime, nullable=True)
+    image_encrypted = Column(Text, nullable=True)
+    offer_encrypted = Column(Text, nullable=True)
+    answer_encrypted = Column(Text, nullable=True)
+
+
 class DemoAttempt(Base):
     """Development-only timed practice attempt, linked to a scoped proctor session."""
     __tablename__ = "demo_attempts"

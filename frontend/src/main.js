@@ -45,6 +45,7 @@ defaultPolicyEditor.querySelectorAll('[id]').forEach(el => { el.id = el.id.repla
 $('default-policy-fields').appendChild(defaultPolicyEditor);
 
 const policyFields = {
+  second_camera_required: 'second-camera',
   voice_monitoring: 'voice-monitoring', focus_monitoring: 'focus-monitoring',
   head_turn_monitoring: 'head-monitoring', gaze_away_monitoring: 'gaze-monitoring',
   voice_warning_points: 'voice-points', focus_warning_points: 'focus-points',
@@ -1039,6 +1040,10 @@ function init() {
     } catch (err) {
       setNotice(`Could not load events: ${err.message}`, true);
     }
+  });
+  $('view-phone-evidence').addEventListener('click', async () => {
+    if (!state.session?.exam_attempt_id) { setNotice('Load the controlled exam session first.', true); return; }
+    await loadSnapshot(`/exam-attempts/${state.session.exam_attempt_id}/second-camera/frame`);
   });
 
   $('connect-feed').addEventListener('click', connectFeed);

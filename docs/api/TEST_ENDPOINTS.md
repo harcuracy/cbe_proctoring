@@ -10,7 +10,7 @@ Base URL: `https://dewv42evtpuvi.cloudfront.net`
    secret `ai-proctor-staging/runtime`. Keep it in your local/private Postman values.
    The exported files contain no credentials. Do not share an environment after
    adding credentials, session tokens, or private exam responses.
-4. Send individual requests in the workflow order below. All 64 documented HTTP
+4. Send individual requests in the workflow order below. All 76 documented HTTP
    operations are included, with example bodies generated from the API schema.
    Replace sample identifiers and fields with the test data required by each flow.
 
@@ -76,6 +76,14 @@ check before **POST /exam-attempts/{attempt_id}/start**. The replacement UI must
 provide real monitoring state, heartbeats and signals; JSON examples alone cannot
 establish camera availability or monitor the browser. Use answer saves and submit
 requests after starting. Already-issued exams retain their original rules.
+
+If the issued policy has `second_camera_required: true`, use the QR phone-camera
+workflow in [SECOND_CAMERA.md](../SECOND_CAMERA.md) before starting. The collection
+captures `pair_id`, `camera_code`, `camera_token` and `camera_challenge` from their
+responses and uses the phone-only headers on `/second-cameras/*`. Choose a new
+random `camera_claim_id` for each phone. SDP examples are placeholders: actual
+WebRTC offers/answers must come from a browser. Use the exam page for a complete
+permission, QR and video test; Postman cannot provide those browser behaviors.
 
 `/demo-exams/*` is a development-only flow, disabled on AWS.
 

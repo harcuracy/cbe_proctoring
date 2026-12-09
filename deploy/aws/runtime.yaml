@@ -324,7 +324,7 @@ Resources:
       Conditions:
         - Field: path-pattern
           PathPatternConfig:
-            Values: ['/', '/index.html', '/exam.html', '/assets/*', '/monitor-assets/*']
+            Values: ['/', '/*.html', '/assets/*', '/monitor-assets/*']
       Actions: [{Type: forward, TargetGroupArn: !Ref WebTargetGroup}]
   VpcOrigin:
     Type: AWS::CloudFront::VpcOrigin

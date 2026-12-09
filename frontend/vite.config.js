@@ -26,7 +26,7 @@ function localMonitorAssets() {
 }
 
 const proxy = {
-  '^/(exam-attempts|knowledge|demo-exams|exams|sessions|health|vlm|ws|metrics|capabilities|docs|openapi\\.json)(/|$)': {
+  '^/(second-cameras|exam-attempts|knowledge|demo-exams|exams|sessions|health|vlm|ws|metrics|capabilities|docs|openapi\\.json)(/|$)': {
     target: 'http://127.0.0.1:8000',
     ws: true,
   },
@@ -38,6 +38,7 @@ export default defineConfig({
   build: {rollupOptions: {input: {
     workspace: fileURLToPath(new URL('index.html', import.meta.url)),
     exam: fileURLToPath(new URL('exam.html', import.meta.url)),
+    camera: fileURLToPath(new URL('camera.html', import.meta.url)),
   }}},
   server: {
     host: '127.0.0.1',

@@ -21,7 +21,7 @@ from app.live_connections import manager
 from app.access_control import authorize
 from app.database import engine
 from app.cleanup_jobs import heartbeat_tick, retention_tick
-from app import session_api, live_api, vlm_api, proposal_api, exam_api, demo_exam_api, knowledge_api, attempt_api
+from app import session_api, live_api, vlm_api, proposal_api, exam_api, demo_exam_api, knowledge_api, attempt_api, second_camera_api
 from app.vlm_jobs import worker as vlm_worker
 from app.generation_jobs import router as generation_job_router, worker as exam_worker, worker_count
 from app.request_limits import RuntimeMiddleware, redis_client
@@ -29,7 +29,7 @@ from app.evidence_storage import evidence_root
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = "0010_default_exam_policy"
+SCHEMA_VERSION = "0011_second_camera"
 
 
 class ProbeTrustedHostMiddleware(TrustedHostMiddleware):
@@ -103,8 +103,9 @@ async def lifespan(app):
 app = FastAPI(title="AI Exam Proctoring Service", version="3.3.0", lifespan=lifespan, docs_url=None if production() else "/docs", redoc_url=None if production() else "/redoc", openapi_url=None if production() else "/openapi.json")
 app.add_middleware(RuntimeMiddleware)
 app.add_middleware(ProbeTrustedHostMiddleware, allowed_hosts=[host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")])
-app.add_middleware(CORSMiddleware, allow_origins=origins(), allow_credentials=False, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "X-API-Key", "X-Session-Token", "X-Frame-Challenge"])
+app.add_middleware(CORSMiddleware, allow_origins=origins(), allow_credentials=False, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "X-API-Key", "X-Session-Token", "X-Frame-Challenge", "X-Camera-Token", "X-Camera-Challenge"])
 app.include_router(session_api.router)
+app.include_router(second_camera_api.router)
 app.include_router(live_api.router)
 app.include_router(vlm_api.router)
 app.include_router(proposal_api.router)

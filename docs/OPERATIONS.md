@@ -31,6 +31,13 @@ update their own frontend for API v3.
 
 ### Controlled examinations
 
+Migration `0011_second_camera` adds encrypted, session-scoped phone-camera pairing,
+signaling and one latest image. Run `alembic upgrade head` before starting the new
+backend. It does not modify existing issued policies. HTTPS `/camera.html` must
+route to the website container, while `/second-cameras/*` routes to the API.
+See [SECOND_CAMERA.md](SECOND_CAMERA.md) for the default-policy switch, retention,
+optional TURN configuration and physical-device pilot requirements.
+
 Migration `0009_exam_policy_points` adds persisted timed camera-direction
 warnings and separate administrator-assigned policy totals. Existing policies
 retain their count limits. New limits and per-rule toggles are configured when

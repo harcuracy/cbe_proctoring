@@ -131,7 +131,7 @@
         <div id="metrics" class="metrics" aria-live="polite"><div><span>Faces</span><strong id="metric-faces">—</strong></div><div><span>Suspicious score</span><strong id="metric-score">—</strong></div><div><span>Identity</span><strong id="metric-identity">—</strong></div><div><span>Review</span><strong id="metric-review">—</strong></div></div>
         <dl id="observations" class="observations"></dl><p id="latest-event" class="latest-event">Analysis results appear here.</p>
       </section><section class="panel" aria-labelledby="events-title"><div class="section-heading"><div><h2 id="events-title">Events &amp; live updates</h2><p class="hint">Follow session events and open supporting evidence for review.</p></div><span id="socket-state" class="pill">Feed disconnected</span></div>
-        <div class="button-row"><button id="load-events" class="quiet">Refresh events</button></div>
+        <div class="button-row"><button id="load-events" class="quiet">Refresh events</button><button id="view-phone-evidence" class="quiet" type="button">View phone camera image</button></div>
         <div class="button-row"><label class="inline-label">Feed<select id="feed-scope"><option value="session">Selected session</option><option value="proctor">All organization sessions · admin</option></select></label><button id="connect-feed" class="quiet">Connect feed</button><button id="disconnect-feed" class="quiet" disabled>Disconnect</button></div>
         <div class="table-scroll"><table><thead><tr><th>Event</th><th>Points</th><th>Time</th><th>Evidence</th></tr></thead><tbody id="events"><tr><td colspan="4" class="empty">No events loaded.</td></tr></tbody></table></div><p id="events-note" class="hint"></p>
         <figure id="evidence" hidden><img id="evidence-image" alt="Authenticated event evidence"><figcaption>Decrypted evidence from the selected event.</figcaption><button id="close-evidence" class="quiet">Close image</button></figure>
@@ -203,6 +203,7 @@
     <label class="policy-inherit"><input id="issue-use-defaults" type="checkbox" checked><span>Use default rules</span></label>
     <p id="issue-policy-status" class="hint" role="status">Loading default rules…</p>
     <fieldset id="issue-policy-fields" class="policy-editor" disabled><legend class="policy-sr-only">Monitoring and scoring</legend>
+      <label class="inline-label"><input id="issue-second-camera" type="checkbox" checked> Require a QR-paired phone camera</label>
       <div class="policy-columns" aria-hidden="true"><span>Monitoring</span><span>Points / warning</span></div>
       <div class="policy-rule"><label class="policy-toggle"><input id="issue-voice-monitoring" type="checkbox" checked>Voice activity</label><label class="policy-points"><span class="policy-sr-only">Voice activity points per warning</span><input id="issue-voice-points" type="number" min="0" max="1000" value="5" required></label></div>
       <div class="policy-rule"><label class="policy-toggle"><input id="issue-focus-monitoring" type="checkbox" checked>Leaving exam view</label><label class="policy-points"><span class="policy-sr-only">Leaving exam view points per warning</span><input id="issue-focus-points" type="number" min="0" max="1000" value="5" required></label></div>

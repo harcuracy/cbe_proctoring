@@ -6,6 +6,10 @@ The platform team owns course enrollment/progress, login, exam storage,
 delivery, grading and submission. This service does not query an LMS database.
 The API v3 contract intentionally changes unsafe v2 behavior.
 
+Controlled attempts can also require a QR-paired phone camera before starting.
+See [SECOND_CAMERA.md](SECOND_CAMERA.md) for the replacement UI contract, consent
+flow, camera-only credentials, WebRTC/photo delivery and server-enforced gates.
+
 | Owner | Responsibility |
 |---|---|
 | AI service | Course-grounded exam generation, frame analysis, controlled identity reference, scores, camera gaps, encrypted evidence, authenticated proctoring APIs and notifications |

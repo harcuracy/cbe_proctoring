@@ -33,6 +33,7 @@ def now():
 
 
 class ExamPolicy(StrictModel):
+    second_camera_required: bool = False
     voice_monitoring: bool = True
     voice_warning_limit: Annotated[int, Field(ge=1, le=20)] = 3
     end_on_voice_limit: bool = True
@@ -71,7 +72,7 @@ def organization_policy(db, organization_id):
     if row:
         return DefaultPolicy(policy=ExamPolicy.model_validate_json(row.policy_json), version=row.version_id)
     # Match the existing administrator UI's initial policy.
-    return DefaultPolicy(policy=ExamPolicy(voice_warning_points=5, focus_warning_points=5,
+    return DefaultPolicy(policy=ExamPolicy(second_camera_required=True, voice_warning_points=5, focus_warning_points=5,
         end_on_voice_limit=False, end_on_focus_limit=False, score_limit_enabled=True), version=0)
 
 
@@ -163,6 +164,8 @@ def state(db, attempt):
 
 def close(db, attempt, session, reason, status="policy_stopped", *, commit=True):
     attempt.status, attempt.ended_reason = status, reason
+    from app.second_camera_api import end_pair
+    end_pair(db, attempt)
     if session.status == "active":
         session.status, session.ended_at = "completed", now()
     if status == "policy_stopped" or reason == "violation_score_limit":
@@ -349,6 +352,9 @@ def start(payload: MonitorState, attempt_id: str, request: Request, db: Session 
         raise HTTPException(422, "Use a laptop or desktop with a working camera, microphone and active fullscreen monitoring")
     if not session.last_frame_at or now() - session.last_frame_at > timedelta(seconds=30) or session.face_count != 1:
         raise HTTPException(422, "Run the camera check with exactly one visible face before starting")
+    from app.second_camera_api import ready as second_camera_ready
+    if ExamPolicy.model_validate_json(attempt.policy_json).second_camera_required and not second_camera_ready(db, attempt, session, payload.client_id):
+        raise HTTPException(422, "Scan the QR code and confirm the phone-camera view before starting")
     attempt.client_id, attempt.status = payload.client_id, "active"
     attempt.deadline = now() + timedelta(minutes=exam_for(db, attempt).duration_minutes)
     attempt.last_monitor_at = now()
@@ -363,7 +369,10 @@ def heartbeat(payload: MonitorState, attempt_id: str, db: Session = Depends(get_
     client(attempt, payload.client_id)
     if attempt.status == "active":
         attempt.last_monitor_at = session.last_heartbeat_at = now()
-        if healthy(payload, ExamPolicy.model_validate_json(attempt.policy_json)) and session.last_frame_at and now() - session.last_frame_at <= timedelta(seconds=30):
+        from app.second_camera_api import ready as second_camera_ready
+        policy = ExamPolicy.model_validate_json(attempt.policy_json)
+        phone_ready = not policy.second_camera_required or second_camera_ready(db, attempt, session)
+        if phone_ready and healthy(payload, policy) and session.last_frame_at and now() - session.last_frame_at <= timedelta(seconds=30):
             attempt.unhealthy_since = None
         elif not attempt.unhealthy_since:
             attempt.unhealthy_since = now()
@@ -404,6 +413,9 @@ def signal(payload: AttemptSignal, attempt_id: str, db: Session = Depends(get_db
 
 def save(db, attempt, payload):
     session = db.get(ProctorSession, attempt.session_id)
+    from app.second_camera_api import ready as second_camera_ready
+    if ExamPolicy.model_validate_json(attempt.policy_json).second_camera_required and not second_camera_ready(db, attempt, session):
+        raise HTTPException(409, "Restore the phone camera before saving answers")
     if (attempt.unhealthy_since or not attempt.last_monitor_at or now() - attempt.last_monitor_at > timedelta(seconds=15)
             or not session.last_frame_at or now() - session.last_frame_at > timedelta(seconds=30)):
         raise HTTPException(409, "Restore camera, microphone, focus and fullscreen monitoring before saving answers")

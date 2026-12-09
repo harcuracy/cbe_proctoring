@@ -20,3 +20,9 @@
 .candidate-page input[type=checkbox] { width: auto; }
 .candidate-main .inline-label { margin: 24px 0; }
 @media(max-width:800px) { .candidate-layout { grid-template-columns: 1fr; } .candidate-header > span { display:none; } }
+.phone-camera-panel { border-top: 1px solid var(--border); margin: 20px 0; padding-top: 16px; }
+.phone-camera-views { display: flex; flex-wrap: wrap; align-items: start; gap: 20px; }
+.phone-camera-views canvas { max-width: 100%; }
+.phone-camera-views video, .phone-camera-views img { width: min(320px, 100%); max-height: 280px; object-fit: contain; background: #14212b; border-radius: 8px; }
+#phone-camera { width: 100%; max-height: 50vh; object-fit: contain; background: #14212b; border-radius: 8px; }
+.phone-camera-panel [hidden] { display: none; }

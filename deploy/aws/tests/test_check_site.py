@@ -16,6 +16,7 @@ class WebsiteChecks(unittest.TestCase):
     def setUp(self):
         self.files = {
             '/': ('text/html', HTML), '/index.html': ('text/html', HTML), '/exam.html': ('text/html', HTML),
+            '/camera.html': ('text/html', HTML),
             '/assets/site.js': ('application/javascript', b'console.log("site")'),
             '/assets/site.css': ('text/css', b'body {}'),
             '/monitor-assets/ort-wasm-simd-threaded.wasm': ('application/wasm', b'\x00asm'),
@@ -56,6 +57,11 @@ class WebsiteChecks(unittest.TestCase):
 
     def test_broken_learner_page_is_not_hidden_by_valid_admin_page(self):
         self.files['/exam.html'] = ('text/html', b'<html>No application scripts</html>')
+        with self.assertRaisesRegex(RuntimeError, 'scripts missing'):
+            check_site(self.url)
+
+    def test_broken_phone_page_is_not_hidden_by_valid_exam_page(self):
+        self.files['/camera.html'] = ('text/html', b'<html>No application scripts</html>')
         with self.assertRaisesRegex(RuntimeError, 'scripts missing'):
             check_site(self.url)
 
