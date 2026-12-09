@@ -43,8 +43,8 @@ this layer. The shared admin key is not an administrator login session.
 | Admin screen or action | Backend routes to connect |
 |---|---|
 | Sessions dashboard and monitoring details | `GET /sessions`, `GET /sessions/{session_id}`, `GET /sessions/{session_id}/events`; relay `/ws/proctor` updates through the platform server. |
-| Default exam rules, warning points and auto-submit limits | `GET` and `PUT /exam-attempts/default-policy`. |
-| Detector and room rules, including glasses and additional people | `GET` and `PUT /sessions/scoring-config`; use `/sessions/{session_id}/scoring-config` for per-session overrides. |
+| All default exam rules, warning/detection points, room permissions and auto-submit limits | `GET` and `PUT /exam-attempts/default-policy`; detector settings go in `policy.detection_rules`. Read `/sessions/scoring-config` for initial fallback values. |
+| Shared standalone-session detector defaults and session overrides | `GET` and `PUT /sessions/scoring-config`; use `/sessions/{session_id}/scoring-config` for per-session overrides. Issued exam detection overrides take priority. |
 | Course content and verified learner progress | `/knowledge/lessons`, `/knowledge/pdf`, `/knowledge/learners/{candidate_id}/progress`. |
 | Generate exams and show generation progress | `POST /knowledge/generation-jobs`, `GET /knowledge/generation-jobs/{job_id}`; batch/list routes are available. |
 | List, inspect and issue saved exams | `GET /knowledge/exams`, `GET /knowledge/exams/{exam_id}`, `POST /exam-attempts`. Keep answer keys private. |
@@ -305,6 +305,18 @@ and a total-point limit with `stop` or `submit` action. Read the actual returned
 policy rather than assuming schema defaults. Issued policies are fixed; editing
 default rules never changes an existing attempt. Each saved exam is issued once;
 a retake needs a fresh generated exam.
+
+Use optional `policy.detection_rules` for detector points, room/glasses/book
+permissions, scratch paper, browser-event scoring, movement reminders and review
+alerts. It accepts `ScoringConfigUpdate` fields. The admin Exam rules page saves
+all active fields here in the same versioned `PUT /exam-attempts/default-policy`.
+At issue these become session overrides, preserving the saved choices if shared
+scoring changes later. An explicit per-exam detection field overrides the saved
+default; a custom warning policy that omits it retains default detection rules.
+Fields absent from both detection objects inherit shared scoring. Without either
+object, legacy controlled exams keep individual-room and reminders-off defaults.
+An off scoring toggle means zero points, with evidence still available. Movement
+reminders, camera interruptions and other neutral observations remain unscored.
 
 ## Primary camera and proctoring sessions
 

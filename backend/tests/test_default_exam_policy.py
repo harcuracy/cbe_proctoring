@@ -7,7 +7,8 @@ from unittest.mock import AsyncMock, patch
 from test_helpers import ServiceCase
 from test_exam_generation import CONFIG, REQUEST, RESULT
 from app.database import SessionLocal
-from app.data_models import AuditRecord, OrganizationExamPolicy, StoredCourseExam
+from app.data_models import AuditRecord, OrganizationExamPolicy, ProctorSession, StoredCourseExam
+from app.session_api import _get_effective_scoring_config
 from app.exam_generation import ExamRequest, generate_exam
 from app.knowledge_api import sealed
 
@@ -94,3 +95,40 @@ class DefaultExamPolicyTests(ServiceCase):
         self.assertEqual(custom['policy'], override)
         self.assertEqual(self.defaults(), changed)
         self.assertEqual(self.issue(default_policy_version=saved['version']).status_code, 409)
+
+    def test_detection_defaults_are_validated_scoped_and_frozen_into_issued_sessions(self):
+        original = self.defaults()
+        rules = {'phone_detected_points': 0, 'glasses_detected_points': 7, 'allow_glasses': False,
+                 'shared_exam_room': True, 'allow_books': True, 'movement_reminder_enabled': True}
+        response = self.save(original, detection_rules=rules)
+        self.assertEqual(response.status_code, 200, response.text)
+        saved = response.json()
+        issued = self.issue().json()
+        session_path = '/sessions/' + str(issued['session_id']) + '/scoring-config'
+        actual = self.client.get(session_path, headers=self.admin).json()
+        for key, value in rules.items():
+            self.assertEqual(actual[key], value)
+        self.assertIsNone(self.defaults(self.other_admin)['policy']['detection_rules'])
+        self.assertEqual(self.save(saved, detection_rules={'phone_detected_points': -1}).status_code, 422)
+        self.assertEqual(self.save(saved, detection_rules={'unknown_rule': True}).status_code, 422)
+        self.assertEqual(self.save(saved, detection_rules={'movement_reminder_window_seconds': 1}).status_code, 422)
+        self.save(saved, detection_rules={**rules, 'glasses_detected_points': 99, 'shared_exam_room': False})
+        with SessionLocal() as db:
+            session = db.get(ProctorSession, issued['session_id'])
+            with patch('app.session_api._get_global_scoring_config', return_value={'glasses_detected_points': 200}):
+                effective = _get_effective_scoring_config(db, session)
+            self.assertEqual(effective['glasses_detected_points'], 7)
+            self.assertTrue(effective['shared_exam_room'])
+        fetched = self.client.get('/exam-attempts/' + issued['attempt_id'], headers=self.admin).json()
+        self.assertEqual(fetched['policy']['detection_rules']['glasses_detected_points'], 7)
+
+    def test_custom_warning_policy_retains_detection_defaults_and_allows_explicit_overrides(self):
+        saved = self.save(self.defaults(), detection_rules={'allow_glasses': False, 'phone_detected_points': 12}).json()
+        custom = {**saved['policy'], 'voice_monitoring': False}
+        custom.pop('detection_rules')  # Existing API clients may omit the new field.
+        attempt = self.attempt(self.issue(policy=custom))
+        self.assertFalse(attempt['policy']['detection_rules']['allow_glasses'])
+        custom['detection_rules'] = {'phone_detected_points': 0}
+        overridden = self.attempt(self.issue(policy=custom))
+        self.assertEqual(overridden['policy']['detection_rules']['phone_detected_points'], 0)
+        self.assertFalse(overridden['policy']['detection_rules']['allow_glasses'])

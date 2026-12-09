@@ -6088,6 +6088,17 @@
       },
       "ExamPolicy": {
         "properties": {
+          "detection_rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScoringConfigUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Detector, room and browser scoring overrides frozen into the issued session. Omitted settings inherit organization scoring."
+          },
           "second_camera_required": {
             "type": "boolean",
             "title": "Second Camera Required",

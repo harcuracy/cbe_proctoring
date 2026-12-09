@@ -1,5 +1,6 @@
 import {analyzeFrame, authHeaders, createWarningSpeaker, decryptExamDraft, encryptExamDraft, mergeSession, sessionPath} from './lib/api-client.mjs';
 import {waitForGenerationJob} from './lib/generation-jobs.mjs';
+import {createDetectionEditor} from './lib/detection-rules.mjs';
 
 const $ = (id) => document.getElementById(id);
 const warningSpeaker = createWarningSpeaker();
@@ -43,6 +44,7 @@ defaultPolicyEditor.id = 'default-policy-editor';
 defaultPolicyEditor.disabled = false;
 defaultPolicyEditor.querySelectorAll('[id]').forEach(el => { el.id = el.id.replace(/^issue-/, 'default-'); });
 $('default-policy-fields').appendChild(defaultPolicyEditor);
+const detectionEditor = createDetectionEditor($('default-detection-fields'));
 
 const policyFields = {
   second_camera_required: 'second-camera',
@@ -65,10 +67,12 @@ function writePolicy(prefix, policy) {
 }
 
 function readPolicy(prefix) {
-  return Object.fromEntries(Object.entries(policyFields).map(([name, suffix]) => {
+  const policy = Object.fromEntries(Object.entries(policyFields).map(([name, suffix]) => {
     const el = $(`${prefix}-${suffix}`);
     return [name, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value];
   }));
+  policy.detection_rules = prefix === 'default' ? detectionEditor.read() : state.issuePolicy?.policy.detection_rules ?? null;
+  return policy;
 }
 
 function updateDefaultPolicyControls() {
@@ -86,9 +90,12 @@ async function loadDefaultPolicy() {
   updateDefaultPolicyControls();
   $('default-policy-status').textContent = 'Loading rules…';
   try {
-    const {data} = await apiRequest('/exam-attempts/default-policy');
+    const [{data}, {data: scoring}] = await Promise.all([
+      apiRequest('/exam-attempts/default-policy'), apiRequest('/sessions/scoring-config'),
+    ]);
     state.defaultPolicy = data;
     writePolicy('default', data.policy);
+    detectionEditor.write({...scoring, shared_exam_room: false, movement_reminder_enabled: false, ...data.policy.detection_rules});
     $('default-policy-status').textContent = 'Saved rules loaded.';
   } catch (error) {
     if (requestId === state.policyRequestId && state.authenticated) $('default-policy-status').textContent = `Could not load rules: ${error.message}`;
@@ -1729,6 +1736,7 @@ function clearPrivateWorkspace() {
   state.defaultPolicy = null;
   state.issuePolicy = null;
   $('default-policy-form').reset();
+  detectionEditor.write({});
   $('default-policy-status').textContent = 'Sign in to load your organization’s rules.';
   updateDefaultPolicyControls();
   if (state.uploadUrl) URL.revokeObjectURL(state.uploadUrl);

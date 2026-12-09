@@ -437,6 +437,7 @@ dialog::backdrop { background: #10274766; backdrop-filter: blur(4px); }
 .policy-details[open] summary { margin-bottom: 20px; }
 .policy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); }
 .policy-inherit { padding: 16px 0 0; }
+.detection-permissions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; }
 .policy-editor:disabled { opacity: .65; }
 .policy-toggle:has(input:focus-visible), .policy-inherit:has(input:focus-visible) { outline: 2px solid var(--blue-dark); outline-offset: 4px; border-radius: 3px; }
 @media(max-width:600px) {

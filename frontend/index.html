@@ -178,7 +178,7 @@
       <form id="default-policy-form" class="policy-layout" aria-busy="false">
         <section class="panel policy-main" aria-labelledby="default-policy-title">
           <div class="section-heading"><div><h2 id="default-policy-title">Default exam rules</h2><p class="hint">Applies to new exams. Already-issued exams keep their rules.</p></div></div>
-          <fieldset id="default-policy-controls" disabled><legend class="policy-sr-only">Default exam policy</legend><div id="default-policy-fields"></div></fieldset>
+          <fieldset id="default-policy-controls" disabled><legend class="policy-sr-only">Default exam policy</legend><div id="default-policy-fields"></div><div id="default-detection-fields"></div></fieldset>
           <div class="policy-actions"><button id="save-default-policy" class="primary" type="submit" disabled>Save rules</button><button id="reload-default-policy" class="quiet" type="button">Reload</button></div>
           <p id="default-policy-status" class="hint" role="status" aria-live="polite">Sign in to load your organization’s rules.</p>
         </section>
@@ -202,6 +202,7 @@
     <label>Candidate name<input id="issue-candidate-name" required maxlength="128"></label>
     <label class="policy-inherit"><input id="issue-use-defaults" type="checkbox" checked><span>Use default rules</span></label>
     <p id="issue-policy-status" class="hint" role="status">Loading default rules…</p>
+    <p class="field-help">Detection, room and browser-event rules use the saved exam defaults.</p>
     <fieldset id="issue-policy-fields" class="policy-editor" disabled><legend class="policy-sr-only">Monitoring and scoring</legend>
       <label class="inline-label"><input id="issue-second-camera" type="checkbox" checked> Require a QR-paired phone camera</label>
       <div class="policy-columns" aria-hidden="true"><span>Monitoring</span><span>Points / warning</span></div>

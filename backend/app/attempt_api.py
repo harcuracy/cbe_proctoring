@@ -15,7 +15,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.access_control import Principal, authorize, digest
-from app.api_models import UTCModel
+from app.api_models import ScoringConfigUpdate, UTCModel
 from app.database import get_db
 from app.data_models import CourseExamAttempt, ExamAttemptSignal, OrganizationExamPolicy, ProctorEvent, ProctorSession, StoredCourseExam
 from app.exam_api import require_admin
@@ -33,6 +33,8 @@ def now():
 
 
 class ExamPolicy(StrictModel):
+    detection_rules: ScoringConfigUpdate | None = Field(default=None,
+        description="Detector, room and browser scoring overrides frozen into the issued session. Omitted settings inherit organization scoring.")
     second_camera_required: bool = False
     voice_monitoring: bool = True
     voice_warning_limit: Annotated[int, Field(ge=1, le=20)] = 3
@@ -347,13 +349,21 @@ def issue(payload: IssueAttempt, principal=Depends(require_admin), db: Session =
     if payload.policy is None and payload.default_policy_version is not None and payload.default_policy_version != defaults.version:
         raise HTTPException(409, "Default exam rules changed. Reopen Issue exam to review the current rules")
     policy = payload.policy if payload.policy is not None else defaults.policy
+    if payload.policy is not None and defaults.policy.detection_rules is not None:
+        inherited = defaults.policy.detection_rules.model_dump(exclude_unset=True, exclude_none=True)
+        if policy.detection_rules is not None:
+            inherited.update(policy.detection_rules.model_dump(exclude_unset=True, exclude_none=True))
+        policy = policy.model_copy(update={"detection_rules": ScoringConfigUpdate.model_validate(inherited)})
+    detection_rules = {"shared_exam_room": False, "movement_reminder_enabled": False}
+    if policy.detection_rules is not None:
+        detection_rules.update(policy.detection_rules.model_dump(exclude_unset=True, exclude_none=True))
     current, token = now(), secrets.token_urlsafe(32)
     session = ProctorSession(organization_id=principal.organization_id, candidate_id=exam.candidate_id,
         candidate_name=payload.candidate_name, external_exam_id=exam.exam_id, session_token=digest(token),
         token_expires_at=current + timedelta(minutes=exam.duration_minutes + 75), started_at=current,
         last_heartbeat_at=current, privacy_notice_version=payload.privacy_notice_version,
         lawful_basis_reference=payload.lawful_basis_reference,
-        custom_scoring_json=json.dumps({"shared_exam_room": False, "movement_reminder_enabled": False}))
+        custom_scoring_json=json.dumps(detection_rules))
     db.add(session); db.flush()
     attempt = CourseExamAttempt(id=uuid.uuid4().hex, session_id=session.id, exam_id=exam.exam_id,
         organization_id=principal.organization_id, candidate_id=exam.candidate_id, status="ready",

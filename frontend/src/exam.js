@@ -186,6 +186,8 @@ async function cameraFrame() {
   if (data.face_count !== 1 && !joined) throw new Error('The camera must show exactly one face before the exam starts.');
   lastCameraAt = performance.now();
   $('camera-check-status').textContent = `Camera checked at ${new Date().toLocaleTimeString()}.`;
+  const reminder = data.observations?.find(item => item.event_type === 'observation_movement_reminder');
+  if (joined && reminder) notice(reminder.description);
   if (joined && (data.exam_attempt_status !== attempt.status || data.head_turn_warning_count !== attempt.head_turn_warnings
       || data.gaze_away_warning_count !== attempt.gaze_away_warnings)) {
     const {data: current} = await request(path()); apply(current);
@@ -317,6 +319,14 @@ async function connect(access) {
     ? `Camera warnings: ${cameraRules.join(' and ')} sustained for ${data.policy.visual_sustain_seconds} seconds, with a ${data.policy.visual_cooldown_seconds}-second cooldown. These estimates do not measure concentration.`
     : 'Head-turn and gaze-away warnings are disabled for this attempt.';
   $('policy-point-rules').textContent = `${data.policy.voice_monitoring ? 'Speech: +' + data.policy.voice_warning_points + ' points. ' : ''}${data.policy.focus_monitoring ? 'Leaving exam view: +' + data.policy.focus_warning_points + ' points. ' : ''}${data.policy.score_limit_enabled ? `At ${data.policy.violation_score_limit} total points, the attempt will ${data.policy.score_limit_action === 'submit' ? 'submit saved answers' : 'stop'} for review.` : 'There is no total policy-point limit.'} Policy points are separate from your exam marks.`;
+  const detection = data.policy.detection_rules;
+  if (detection) {
+    const permissions = [['allow_glasses', 'Glasses'], ['allow_books', 'Books'],
+      ['allow_scratch_paper', 'Scratch paper'], ['shared_exam_room', 'Other people in the room']]
+      .filter(([key]) => detection[key] !== null && detection[key] !== undefined)
+      .map(([key, label]) => `${label}: ${detection[key] ? 'permitted' : 'not permitted'}.`);
+    $('policy-point-rules').textContent += ' ' + permissions.join(' ') + ' Human-reviewed detection points also count toward the total.';
+  }
   $('attempt-token').value = '';
 }
 $('access-form').addEventListener('submit', async event => {

@@ -12,6 +12,13 @@ points, limits and the closure action. This page works before any exams exist an
 does not require Qdrant. Each newly issued attempt takes a copy of the saved rules;
 changing defaults never changes an already-issued attempt.
 
+The same page includes detection points, glasses/books/room permissions,
+scratch paper, browser-event scoring, neutral movement reminders and review
+alerts. Use the expandable groups to keep the page compact. Detection scoring
+toggles set points to zero; they do not disable evidence capture. Permitted
+glasses/books/room occupants remain unscored. Reserved neutral observations and
+camera interruptions cannot be assigned points.
+
 1. Generate and review a course-grounded exam in **Exam studio**.
 2. Open **Saved exams → Issue exam**.
 3. Set the candidate name. **Use default rules** is selected automatically; uncheck
@@ -36,6 +43,20 @@ policy and its returned version to `PUT /exam-attempts/default-policy` to save i
 Each save increments the version; a stale version returns 409 to prevent one
 administrator overwriting another's changes. The operation is audited and scoped
 to the authenticated administrator's organization.
+
+`policy.detection_rules` accepts the supported `ScoringConfigUpdate` fields. The
+admin page loads the effective detector defaults, then saves all editable fields
+inside this object alongside monitoring rules in one versioned save. At issue,
+these values become session overrides. Changing organization scoring later
+does not alter those saved overrides. This lets shared-room and movement-reminder
+choices replace the former fixed controlled-exam settings.
+
+Existing clients may omit `detection_rules`. A custom monitoring policy inherits
+the saved default detection rules; explicitly supplied detection fields override
+those defaults. When both are absent, legacy behavior is unchanged: individual
+room, movement reminders off, other scoring inherited from organization settings.
+Fields omitted from a partial detection override continue inheriting shared
+scoring. The admin page writes the complete set of active fields to freeze them.
 
 Omit `policy` when posting to `/exam-attempts` to inherit the saved defaults.
 Optionally send `default_policy_version` to require the version just reviewed
