@@ -4,6 +4,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_seri
 from typing import Annotated, Literal
 
 Identifier = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+PRIVACY_NOTICE_DESCRIPTION = "Version/identifier of the actual proctoring privacy notice shown to this candidate. A reference only; the API does not create a notice or establish consent."
+LAWFUL_BASIS_DESCRIPTION = "Reference to your organization's approved processing record for this assessment. A reference only; supplying a string does not establish a lawful basis or authorize processing."
 
 
 class UTCModel(BaseModel):
@@ -159,8 +161,8 @@ class SessionCreateRequest(UTCModel):
     candidate_name: Identifier | None = None
     external_exam_id: Identifier | None = None
     scoring_config: ScoringConfigUpdate | None = None
-    privacy_notice_version: Identifier
-    lawful_basis_reference: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=255)]
+    privacy_notice_version: Identifier = Field(description=PRIVACY_NOTICE_DESCRIPTION)
+    lawful_basis_reference: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=255)] = Field(description=LAWFUL_BASIS_DESCRIPTION)
 
 
 class ViolationRequest(UTCModel):

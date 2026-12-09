@@ -15,7 +15,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.access_control import Principal, authorize, digest
-from app.api_models import ScoringConfigUpdate, UTCModel
+from app.api_models import LAWFUL_BASIS_DESCRIPTION, PRIVACY_NOTICE_DESCRIPTION, ScoringConfigUpdate, UTCModel
 from app.database import get_db
 from app.data_models import CourseExamAttempt, ExamAttemptSignal, OrganizationExamPolicy, ProctorEvent, ProctorSession, StoredCourseExam
 from app.exam_api import require_admin
@@ -58,8 +58,8 @@ class ExamPolicy(StrictModel):
 class IssueAttempt(StrictModel):
     exam_id: CourseId
     candidate_name: Annotated[str, Field(min_length=1, max_length=128)]
-    privacy_notice_version: CourseId
-    lawful_basis_reference: Annotated[str, Field(min_length=3, max_length=255)]
+    privacy_notice_version: CourseId = Field(description=PRIVACY_NOTICE_DESCRIPTION)
+    lawful_basis_reference: Annotated[str, Field(min_length=3, max_length=255)] = Field(description=LAWFUL_BASIS_DESCRIPTION)
     policy: ExamPolicy | None = None
     default_policy_version: Annotated[int, Field(ge=0)] | None = None
 
@@ -67,6 +67,15 @@ class IssueAttempt(StrictModel):
 class DefaultPolicy(StrictModel):
     policy: ExamPolicy
     version: Annotated[int, Field(ge=0)]
+
+
+class AttemptIssued(UTCModel):
+    attempt_id: str = Field(description="Persist this ID on your platform server with the learner/exam assignment.")
+    session_id: int = Field(description="Linked proctoring session; do not create another session for this attempt.")
+    session_token: str = Field(description="Secret candidate credential returned at issuance. Deliver only to the authenticated assigned learner over HTTPS. Use X-Session-Token; never put it in URLs or logs.", json_schema_extra={"format": "password"})
+    candidate_id: str
+    candidate_url: str = Field(description="Optional supplied HTML client path. Your frontend may use its own exam route.")
+    setup_deadline: datetime = Field(description="UTC deadline for completing preflight; the exam timer starts only after successful /start.")
 
 
 def organization_policy(db, organization_id):
@@ -337,7 +346,8 @@ def healthy(payload, policy):
                 payload.voice_monitor_ready or not policy.voice_monitoring))
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=AttemptIssued,
+             summary="Issue a saved exam and return scoped candidate access")
 def issue(payload: IssueAttempt, principal=Depends(require_admin), db: Session = Depends(get_db)):
     stored = db.query(StoredCourseExam).filter_by(exam_id=payload.exam_id, organization_id=principal.organization_id).first()
     if not stored:
@@ -434,7 +444,7 @@ def signal(payload: AttemptSignal, attempt_id: str, db: Session = Depends(get_db
     if attempt.status != "active" or db.query(ExamAttemptSignal).filter_by(id=payload.event_id, attempt_id=attempt.id).first():
         return state(db, attempt)
     if not allowed("exam-signals:" + attempt.id, 60):
-        raise HTTPException(429, "Monitoring signal rate limit exceeded")
+        raise HTTPException(429, "Monitoring signal rate limit exceeded", headers={"Retry-After": "60"})
     policy = ExamPolicy.model_validate_json(attempt.policy_json)
     db.add(ExamAttemptSignal(id=payload.event_id, attempt_id=attempt.id))
     counted = False

@@ -118,14 +118,74 @@ in frontend code or public build variables. There is no learner login or reviewe
 login endpoint here: the surrounding platform owns those accounts and access
 checks. Organization scope follows the admin key; client-supplied candidate IDs
 are not proof of identity. Send one appropriate credential type per request.
-Swagger may show credential headers as optional because authentication accepts
-alternative headers; the access requirements in the tables still apply.
+OpenAPI defines `AdminApiKey`, `CandidateSessionToken` and `PairedCameraToken`
+security schemes. Swagger's **Authorize** dialog supplies the appropriate header.
+Alternative entries mean **either** credential is sufficient, not both. Select
+one appropriate credential per request; challenge headers remain separate.
+
+### Provisioning access and issuing candidate tokens
+
+1. The backend operator provisions a distinct private key for each organization
+   in `PROCTOR_ADMIN_KEYS`; the default organization can use `PROCTOR_API_KEY`.
+   The deployed service reads these from its private runtime configuration.
+   There is no public signup, administrator login or key-creation endpoint.
+2. Transfer the organization's admin key privately to the operator of your
+   platform server and store it in that server's secret store. This key is not
+   a Gemini/OpenAI key. Never put it in public build variables, browser storage,
+   analytics, chat, URLs or the shared Postman export.
+3. Your platform authenticates its administrator and checks permissions before
+   forwarding admin operations. Before issuance, verify that the saved exam and
+   candidate ID belong to the authenticated learner and organization. Knowing
+   a candidate ID is not authorization.
+4. Your server sends `POST /exam-attempts` with `X-API-Key` and the issuance body.
+   Its **201 `AttemptIssued`** response includes `attempt_id`, `session_id`,
+   `session_token`, `candidate_id`, `candidate_url` and `setup_deadline`.
+5. Persist the assignment/attempt/session mapping on your platform server and
+   deliver only the assigned learner's scoped token through your authenticated
+   HTTPS application. The candidate browser sends `X-Session-Token` for candidate
+   operations. It does not call the admin issuance endpoint.
+
+Candidate tokens are returned at issuance and are not returned by ordinary state
+reads. A token is not a learner account login. The controlled token lifetime is
+exam duration plus 75 minutes from issuance, with a separate 15-minute setup
+deadline; this does not extend the exam deadline. Standalone sessions instead use
+the operator's `TOKEN_TTL_SECONDS` (default four hours). Admin token rotation
+returns a replacement token, invalidates the old token and its phone-camera
+binding, and does not restart a controlled exam. The platform must arrange secure
+replacement delivery. Reissuing the same saved exam returns 409; keep the initial
+response rather than blindly retrying issuance.
 
 A different frontend domain must be added to the backend's `CORS_ORIGINS` before
 browser integration, including its exact scheme and port. The same origin check
 applies to WebSockets. Browsers set the Origin header themselves. Camera,
 microphone and fullscreen require an appropriate secure browser context; use
 HTTPS and current desktop Chrome or Edge for controlled exams.
+
+### Primary-camera routing and browser policy
+
+The intended candidate path is **learner browser → proctoring API** using its
+scoped token. The platform server handles issuance and other privileged calls;
+it does not need to relay every image. First request `/frame-challenge`, then
+capture the new JPEG/PNG and upload multipart `frame` with `X-Frame-Challenge`.
+The microphone voice detector runs on the learner's device; raw microphone audio
+is not uploaded by this API. Phone-camera uploads use their separate camera
+credential and challenge.
+
+Give the backend operator the exact UI origin, including scheme and any port, to
+allow in `CORS_ORIGINS`; an unapproved origin will fail browser access. Origin
+checks are not a substitute for authentication. If the frontend's CSP restricts
+outbound connections, merge the API origin into its existing `connect-src`
+directive, plus the `wss:` origin if using WebSockets. For this staging host the
+relevant sources are `https://dewv42evtpuvi.cloudfront.net` and
+`wss://dewv42evtpuvi.cloudfront.net`. Preserve the rest of the frontend's CSP.
+Authorized image previews should use authenticated fetches and blob URLs rather
+than credentials in image URLs.
+
+A server relay is also possible, but it adds image traffic and latency to your
+platform. It must bind requests to the authenticated learner, preserve candidate
+scope and challenge handling, and avoid logging image bodies/tokens. Proxy/IP
+aggregation also affects the IP limiter described below. The admin key still
+does not belong in the candidate browser.
 
 ## Identifiers and response handling
 
@@ -144,8 +204,12 @@ Use actual returned IDs, never sample IDs from this handoff. JSON requests use
 `Content-Type: application/json`. For multipart uploads, let the browser supply
 the Content-Type and boundary. Many list routes accept `limit` and `offset`;
 saved-exam lists also accept `candidate_id`, and session lists accept `status`.
-Exact parameter types, bounds, required properties and response schemas are in
-[openapi.json](../../backend/openapi.json).
+Parameter constraints, credential requirements, documented errors and available
+response schemas are in [openapi.json](../../backend/openapi.json). Attempt
+issuance/state, camera-token issuance and generation-job responses have named
+schemas. Some ancillary setup/status/pairing responses remain freeform objects;
+use their workflow descriptions/examples rather than assuming every response
+has a generated SDK type. Evidence-image responses are documented as binary JPEG.
 Use JSON numbers/booleans rather than their string equivalents. Strict request
 models reject unknown properties; do not post an entire response back to a route
 that expects a smaller request body.
@@ -165,6 +229,80 @@ Errors normally contain `detail`, which can be a string or validation array:
 
 Some attempt writes return HTTP 200 with an already-closed attempt. Always inspect
 `status`, `answer_revision` and returned `answers` before displaying “saved”.
+
+### Limits, retries and request tracing
+
+These are **implementation defaults**, not a statement of the live deployment's
+quota or throughput. The service operator must confirm actual configuration and
+proxy behavior before integration/load testing. OpenAPI operations include
+`x-rate-limits` with default/configurable values and limiter scope.
+
+| Operation or traffic | Limit and scope |
+|---|---|
+| Most HTTP requests | Default 600/minute per client IP observed by the service; `REQUESTS_PER_MINUTE`. `/`, `/health/live` and `/health/ready` are exempt from this counter. |
+| Primary `/analyze-frame` | Also default 120/minute per credential; `FRAMES_PER_MINUTE`. |
+| Attempt `/signals` | Also 60/minute per attempt. |
+| QR pair / claim | Also 5/minute per attempt for pairing; 10/minute per pair for claims. |
+| Phone challenge / frame | Also 30/minute and 20/minute respectively per pair. |
+| WebRTC offer / answer | Also 10/minute each per pair. |
+| `/exams/generate`, `/knowledge/generate-exam` | Each has a separate 5/minute organization counter. |
+| PDF ingestion / lesson sync | Also 2/minute and 20/minute respectively per organization. |
+| Queued generation | Maximum 5,000 pending/running jobs per organization; batch size 100. Queue-full 429 uses a 30-second retry delay. Other request limits still apply. |
+| Optional AI review | Default 60-second per-session admission cooldown and 100 pending/running reviews across the service database; configurable. Cooldown/full/buffering can return 409; disabled/unconfigured returns 503. |
+| WebSocket connections/messages | 30 connection attempts/minute per observed IP; 120 messages/minute per authenticated principal; additional connection-capacity limits can close a feed. |
+
+HTTP minute limits use fixed windows and shared Redis counters on a multi-replica
+deployment. They are not per-student allowances: NAT, a platform relay or proxy
+configuration can combine many students under one observed IP. Confirm the
+forwarded-client-IP/trusted-proxy setup and load-test it; do not assume that
+setting a large limit creates inference capacity. No remaining-quota headers
+or guaranteed per-student request budget are currently supplied.
+
+On 429, use `Retry-After` when present (current HTTP limiters return seconds).
+Otherwise use bounded backoff. Retry only appropriate operations: GETs are safe;
+reuse the same `event_id` for a retried attempt signal and `request_key` for a
+generation job. For a 409, refresh and reconcile first. Do not blindly replay
+non-idempotent issuance or manual scoring writes. A failed/expired frame challenge
+needs a fresh challenge and freshly captured image. HTTP 202 means queued work,
+not a completed exam or final result.
+
+Normal application responses include `X-Request-ID`. Cross-origin responses
+expose `Retry-After` and `X-Request-ID` so browser JavaScript can read them. Include
+the request ID, HTTP status and operation in support reports; exclude credentials,
+image bodies and marking guides. Proxy/host failures can return HTML/text rather
+than the normal `{ "detail": "reason" }` JSON; 422 validation uses a detail array.
+
+### Webhooks and synchronization
+
+There is **no webhook registration, outbound result callback or delivery-retry
+contract**. Poll `GET /knowledge/generation-jobs/{job_id}` until `completed` or
+`failed`, with bounded backoff (for example 2–10 seconds) and a client timeout.
+Retrieve the completed private assignment on your server using its `exam_id`.
+Session WebSockets provide monitoring updates, with reconnect/resync through HTTP.
+They are not a durable generation-result webhook. A platform scheduled job can
+reconcile saved attempt/review states, but must not replace the live candidate
+heartbeat, monitoring or answer-save loops. Controlled attempts do not expose an
+automatic academic-grade calculation endpoint.
+
+### Privacy references and launch decisions
+
+`privacy_notice_version` is the identifier/version of the real proctoring notice
+shown to that learner. `lawful_basis_reference` points to the institution's actual
+approved assessment-processing record. Use real references supplied by the
+responsible policy owner, not sample strings from Postman. For example, a notice
+could be identified as `proctoring-notice-v2`; the matching document must actually
+exist and describe the enabled workflow. These fields record references, not
+consent verification, legal approval or an age check.
+
+Read [Data handling and outstanding product decisions](DATA_HANDLING.md) with your
+platform/policy team. This covers camera-derived scores, optional identity and
+hosted AI, retention boundaries, employer access and under-18 handling. The API
+currently has no age/guardian authorization workflow. Do not promise that camera
+data is never scored: enabled camera warnings and human-reviewed detections can
+produce proctoring points and configured closure, while academic marks remain
+unchanged. A promise of no employer sharing requires access restrictions in the
+platform and operating agreement; there is no employer-specific authorization
+role in this service.
 
 ## Main learner workflow
 
@@ -579,7 +717,8 @@ These four operations are present in the exported development schema but return
 ## Files to send together
 
 - This handoff: `docs/api/FRONTEND_HANDOFF.md`.
-- [OpenAPI schema](../../backend/openapi.json): complete request/response types and constraints.
+- [OpenAPI schema](../../backend/openapi.json): all operations, security requirements, error contracts and available request/response schemas.
+- [Data handling](DATA_HANDLING.md): implementation behavior and outstanding product/policy decisions.
 - [Postman collection](floor9.postman_collection.json): all 76 documented HTTP operations and placeholder examples.
 - [Postman environment](floor9.postman_environment.json): empty credential fields and opt-in write/AI/settings/delete switches.
 

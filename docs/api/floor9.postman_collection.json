@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Floor9 \u2014 all API endpoints",
-    "description": "All documented operations. Send requests individually in workflow order; see TEST_ENDPOINTS.md. Credentials are placeholders. Writes, AI calls, shared settings and deletion require their environment flags.",
+    "description": "All documented operations, with credentials selected from the OpenAPI security requirements. Start with FRONTEND_HANDOFF.md and DATA_HANDLING.md. Admin API keys belong only on your platform server; candidate tokens come from attempt issuance and camera tokens from QR claiming. All credential values here are placeholders. Send requests individually in workflow order. Errors and default rate limits are documented per operation; honor Retry-After when supplied. Writes, AI calls, shared settings and deletion require their environment flags.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -25,7 +25,7 @@
               }
             ],
             "url": "{{base_url}}/sessions",
-            "description": "Create Session",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"candidate_id\": \"{{candidate_id}}\",\n  \"privacy_notice_version\": \"synthetic-test-v1\",\n  \"lawful_basis_reference\": \"synthetic-endpoint-check\"\n}",
@@ -76,7 +76,7 @@
               }
             ],
             "url": "{{base_url}}/sessions",
-            "description": "List Sessions"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -106,7 +106,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/scoring-config",
-            "description": "Get Scoring Config"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -141,7 +141,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/scoring-config",
-            "description": "Update Scoring Config",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -190,7 +190,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/check-heartbeats",
-            "description": "Check Heartbeats"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -234,7 +234,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/scoring-config",
-            "description": "Update Session Scoring Config",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -283,7 +283,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/scoring-config",
-            "description": "Get Session Scoring Config"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -307,13 +307,13 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-API-Key",
-                "value": "{{api_key}}",
+                "key": "X-Session-Token",
+                "value": "{{session_token}}",
                 "type": "text"
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}",
-            "description": "Get Session"
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -343,7 +343,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}?reason=Synthetic endpoint test",
-            "description": "Delete Session"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -377,13 +377,13 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-API-Key",
-                "value": "{{api_key}}",
+                "key": "X-Session-Token",
+                "value": "{{session_token}}",
                 "type": "text"
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/events",
-            "description": "List Events"
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -414,7 +414,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/end",
-            "description": "End Session"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -453,7 +453,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/enroll-face",
-            "description": "Enroll Face",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -512,7 +512,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/reset-identity",
-            "description": "Reset Identity",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Synthetic endpoint test\"\n}",
@@ -560,7 +560,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/rotate-token",
-            "description": "Rotate Token"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -602,7 +602,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/frame-challenge",
-            "description": "Frame Challenge"
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -636,13 +636,13 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-API-Key",
-                "value": "{{api_key}}",
+                "key": "X-Session-Token",
+                "value": "{{session_token}}",
                 "type": "text"
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/events/{{event_id}}/snapshot",
-            "description": "Get Event Snapshot"
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -677,7 +677,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/analyze-frame",
-            "description": "Analyze Frame",
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 120 per credential. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -731,7 +731,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/violation",
-            "description": "Record Violation",
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"violation_type\": \"tab_switch\"\n}",
@@ -784,7 +784,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/events/{{event_id}}",
-            "description": "Update Event Score",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"points\": 1,\n  \"reason\": \"Synthetic endpoint test\"\n}",
@@ -837,7 +837,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/manual-offense",
-            "description": "Record Manual Offense",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"event_type\": \"manual_admin_flag\",\n  \"description\": \"Synthetic endpoint observation\",\n  \"points\": 1\n}",
@@ -890,7 +890,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/review",
-            "description": "Review Session",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"clear\",\n  \"reason\": \"Synthetic endpoint test\"\n}",
@@ -938,7 +938,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/audit",
-            "description": "Session Audit"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -978,7 +978,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/second-camera/pair",
-            "description": "Pair",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per attempt. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_id\": \"{{client_id}}\"\n}",
@@ -1028,7 +1028,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/second-camera",
-            "description": "Status"
+            "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1058,7 +1058,7 @@
               }
             ],
             "url": "{{base_url}}/second-cameras/{{pair_id}}/claim",
-            "description": "Claim",
+            "description": "No header credential. Requires the unexpired QR code and stable random claim_id in the request body. The QR code is a secret, not a public invitation.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 10 per pair. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"code\": \"{{camera_code}}\",\n  \"claim_id\": \"{{camera_claim_id}}\"\n}",
@@ -1107,7 +1107,7 @@
               }
             ],
             "url": "{{base_url}}/second-cameras/{{pair_id}}",
-            "description": "Camera Status"
+            "description": "Access: PairedCameraToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1137,7 +1137,7 @@
               }
             ],
             "url": "{{base_url}}/second-cameras/{{pair_id}}/challenge",
-            "description": "Challenge"
+            "description": "Access: PairedCameraToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 30 per pair. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1182,7 +1182,7 @@
               }
             ],
             "url": "{{base_url}}/second-cameras/{{pair_id}}/frame",
-            "description": "Frame",
+            "description": "Access: PairedCameraToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 20 per pair. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -1231,7 +1231,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/second-camera/frame",
-            "description": "Image"
+            "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1266,7 +1266,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/second-camera/confirm",
-            "description": "Confirm",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_id\": \"{{client_id}}\"\n}",
@@ -1314,7 +1314,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/second-camera/revoke",
-            "description": "Revoke"
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1358,7 +1358,7 @@
               }
             ],
             "url": "{{base_url}}/second-cameras/{{pair_id}}/offer",
-            "description": "Offer",
+            "description": "Access: PairedCameraToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 10 per pair. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"type\": \"offer\",\n  \"sdp\": \"v=0\\r\\nReplace with a real browser-generated session description\\r\\n\"\n}",
@@ -1411,7 +1411,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/second-camera/answer",
-            "description": "Answer",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 10 per pair. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"type\": \"answer\",\n  \"sdp\": \"v=0\\r\\nReplace with a real browser-generated session description\\r\\n\"\n}",
@@ -1459,7 +1459,7 @@
               }
             ],
             "url": "{{base_url}}/second-cameras/{{pair_id}}/disconnect",
-            "description": "Disconnect"
+            "description": "Access: PairedCameraToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1503,7 +1503,7 @@
               }
             ],
             "url": "{{base_url}}/vlm/status",
-            "description": "Vlm Status"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1533,7 +1533,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/vlm-reviews",
-            "description": "List Reviews"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1563,7 +1563,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/vlm-reviews",
-            "description": "Request optional AI review (may incur provider charges)"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1602,7 +1602,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/vlm-reviews/{{review_id}}",
-            "description": "Get Review"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1632,7 +1632,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/vlm-reviews/{{review_id}}/frames/{{frame_index}}",
-            "description": "Get Review Frame"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1667,7 +1667,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/visual-proposals",
-            "description": "List Proposals"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1697,7 +1697,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/visual-proposals/{{proposal_id}}/snapshot",
-            "description": "Proposal Snapshot"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1732,7 +1732,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/visual-proposals/{{proposal_id}}/review",
-            "description": "Review Proposal",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"accept\",\n  \"reason\": \"Synthetic endpoint test\"\n}",
@@ -1785,7 +1785,7 @@
               }
             ],
             "url": "{{base_url}}/exams/generation-status",
-            "description": "Generation Status"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1820,7 +1820,7 @@
               }
             ],
             "url": "{{base_url}}/exams/validate-draft",
-            "description": "Validate an edited local draft. No storage, provider call, or publication.",
+            "description": "Validate an edited local draft. No storage, provider call, or publication.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
             "body": {
               "mode": "raw",
               "raw": "{{exam_draft}}",
@@ -1873,7 +1873,7 @@
               }
             ],
             "url": "{{base_url}}/exams/generate",
-            "description": "Create Exam",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:stateless_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"candidate_id\": \"{{candidate_id}}\",\n  \"completed_courses\": [\n    {\n      \"course_id\": \"synthetic-python\",\n      \"title\": \"Synthetic Python course\",\n      \"content\": \"Python lists are ordered mutable collections. Indexes start at zero. The append method adds an item at the end.\"\n    }\n  ],\n  \"question_count\": 2,\n  \"difficulty\": \"medium\",\n  \"duration_minutes\": 30,\n  \"exam_type\": \"objective\",\n  \"coding_language\": \"python\"\n}",
@@ -1928,7 +1928,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/status",
-            "description": "Status"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1958,7 +1958,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/connection-check",
-            "description": "Connection Check"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1997,7 +1997,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/question-index/initialize",
-            "description": "Provision the separate used-question index and repair this tenant's mirror."
+            "description": "Provision the separate used-question index and repair this tenant's mirror.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2041,7 +2041,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/learners/{{candidate_id}}/progress",
-            "description": "Call only from your trusted LMS after verifying enrollment and studied lessons.",
+            "description": "Call only from your trusted LMS after verifying enrollment and studied lessons.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"courses\": [\n    {\n      \"course_id\": \"synthetic-python\",\n      \"title\": \"Synthetic Python course\",\n      \"lesson_ids\": [\n        \"synthetic-test\"\n      ]\n    }\n  ]\n}",
@@ -2089,7 +2089,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/learners/{{candidate_id}}/progress",
-            "description": "Get Progress"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2124,7 +2124,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generate-exam",
-            "description": "Create Exam",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:knowledge_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"candidate_id\": \"{{candidate_id}}\",\n  \"course_ids\": [\n    \"synthetic-test\"\n  ],\n  \"question_count\": 10,\n  \"difficulty\": \"hard\",\n  \"duration_minutes\": 30,\n  \"exam_type\": \"objective\",\n  \"coding_language\": \"python\",\n  \"focus\": \"\"\n}",
@@ -2173,7 +2173,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/exams/{{exam_id}}",
-            "description": "Saved Exam"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser."
           },
           "event": [
             {
@@ -2203,7 +2203,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/exams",
-            "description": "List Exams"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2233,7 +2233,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/pdf",
-            "description": "Upload Pdf",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 2 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -2303,7 +2303,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/lessons",
-            "description": "Index plain text from a trusted learning platform, replacing this lesson's previous sources.\n\nIdentical retries use stable point IDs. Publish the full current lesson and wait\nfor success before requesting an exam. This does not mark any learner complete.",
+            "description": "Index plain text from a trusted learning platform, replacing this lesson's previous sources.\n\nIdentical retries use stable point IDs. Publish the full current lesson and wait\nfor success before requesting an exam. This does not mark any learner complete.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 20 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"course_id\": \"synthetic-python\",\n  \"lesson_id\": \"synthetic-lists\",\n  \"title\": \"Synthetic Python course\",\n  \"content\": \"Python lists are ordered mutable collections. Indexes start at zero. The append method adds an item at the end.\"\n}",
@@ -2362,7 +2362,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generation-jobs",
-            "description": "Submit",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"request_key\": \"synthetic-test\",\n  \"exam\": {\n    \"candidate_id\": \"{{candidate_id}}\",\n    \"course_ids\": [\n      \"synthetic-test\"\n    ],\n    \"question_count\": 10,\n    \"difficulty\": \"hard\",\n    \"duration_minutes\": 30,\n    \"exam_type\": \"objective\",\n    \"coding_language\": \"python\",\n    \"focus\": \"\"\n  }\n}",
@@ -2411,7 +2411,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generation-jobs",
-            "description": "List Jobs"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2446,7 +2446,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generation-jobs/batch",
-            "description": "Submit Batch",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"items\": [\n    {\n      \"request_key\": \"synthetic-test\",\n      \"exam\": {\n        \"candidate_id\": \"{{candidate_id}}\",\n        \"course_ids\": [\n          \"synthetic-test\"\n        ],\n        \"question_count\": 10,\n        \"difficulty\": \"hard\",\n        \"duration_minutes\": 30,\n        \"exam_type\": \"objective\",\n        \"coding_language\": \"python\",\n        \"focus\": \"\"\n      }\n    }\n  ]\n}",
@@ -2495,7 +2495,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generation-jobs/{{job_id}}",
-            "description": "Get Job"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2530,7 +2530,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/default-policy",
-            "description": "Get Default Policy"
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2567,7 +2567,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/default-policy",
-            "description": "Save Default Policy",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{{default_policy_document}}",
@@ -2621,7 +2621,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts",
-            "description": "Issue",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"exam_id\": \"{{exam_id}}\",\n  \"candidate_name\": \"Synthetic test learner\",\n  \"privacy_notice_version\": \"synthetic-test-v1\",\n  \"lawful_basis_reference\": \"synthetic-endpoint-test\",\n  \"default_policy_version\": {{default_policy_version}}\n}",
@@ -2666,13 +2666,13 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-API-Key",
-                "value": "{{api_key}}",
+                "key": "X-Session-Token",
+                "value": "{{session_token}}",
                 "type": "text"
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}",
-            "description": "Get Attempt"
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2707,7 +2707,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/start",
-            "description": "Start",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"desktop\": true,\n  \"camera\": true,\n  \"microphone\": true,\n  \"fullscreen\": true,\n  \"visible\": true,\n  \"voice_monitor_ready\": true\n}",
@@ -2760,7 +2760,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/heartbeat",
-            "description": "Heartbeat",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"desktop\": true,\n  \"camera\": true,\n  \"microphone\": true,\n  \"fullscreen\": true,\n  \"visible\": true,\n  \"voice_monitor_ready\": true\n}",
@@ -2813,7 +2813,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/signals",
-            "description": "Signal",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 60 per attempt. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"event_id\": \"{{$guid}}\",\n  \"kind\": \"voice_activity\"\n}",
@@ -2866,7 +2866,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/answers",
-            "description": "Answers",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"answer_revision\": 1,\n  \"answers\": {}\n}",
@@ -2919,7 +2919,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/submit",
-            "description": "Submit",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"answer_revision\": 1,\n  \"answers\": {}\n}",
@@ -2966,18 +2966,13 @@
             "method": "POST",
             "header": [
               {
-                "key": "X-API-Key",
-                "value": "{{api_key}}",
-                "type": "text"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
               }
             ],
             "url": "{{base_url}}/demo-exams",
-            "description": "Start Demo\nDevelopment-only: disabled on the AWS deployment.",
+            "description": "Rate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 10 per client_ip:development_only. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\nDevelopment-only: disabled on the AWS deployment.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"duration_minutes\": 3,\n  \"monitoring_mode\": \"camera\"\n}",
@@ -3025,7 +3020,7 @@
               }
             ],
             "url": "{{base_url}}/demo-exams/{{session_id}}",
-            "description": "Get Demo\nDevelopment-only: disabled on the AWS deployment."
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\nDevelopment-only: disabled on the AWS deployment."
           },
           "event": [
             {
@@ -3060,7 +3055,7 @@
               }
             ],
             "url": "{{base_url}}/demo-exams/{{session_id}}/answers",
-            "description": "Save Demo\nDevelopment-only: disabled on the AWS deployment.",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\nDevelopment-only: disabled on the AWS deployment.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"answers\": {},\n  \"answer_revision\": 1\n}",
@@ -3113,7 +3108,7 @@
               }
             ],
             "url": "{{base_url}}/demo-exams/{{session_id}}/submit",
-            "description": "Submit Demo\nDevelopment-only: disabled on the AWS deployment.",
+            "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\nDevelopment-only: disabled on the AWS deployment.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"answers\": {},\n  \"answer_revision\": 1\n}",
@@ -3160,7 +3155,7 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/health/live",
-            "description": "Root"
+            "description": ""
           },
           "event": [
             {
@@ -3184,7 +3179,7 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/",
-            "description": "Root"
+            "description": ""
           },
           "event": [
             {
@@ -3208,7 +3203,7 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/health/ready",
-            "description": "Ready"
+            "description": ""
           },
           "event": [
             {
@@ -3232,7 +3227,7 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/capabilities",
-            "description": "Capabilities"
+            "description": "Rate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {

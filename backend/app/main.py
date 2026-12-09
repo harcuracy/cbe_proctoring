@@ -26,6 +26,7 @@ from app.vlm_jobs import worker as vlm_worker
 from app.generation_jobs import router as generation_job_router, worker as exam_worker, worker_count
 from app.request_limits import RuntimeMiddleware, redis_client
 from app.evidence_storage import evidence_root
+from app.openapi_contract import install_openapi
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -101,9 +102,10 @@ async def lifespan(app):
 
 
 app = FastAPI(title="AI Exam Proctoring Service", version="3.3.0", lifespan=lifespan, docs_url=None if production() else "/docs", redoc_url=None if production() else "/redoc", openapi_url=None if production() else "/openapi.json")
+install_openapi(app)
 app.add_middleware(RuntimeMiddleware)
 app.add_middleware(ProbeTrustedHostMiddleware, allowed_hosts=[host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")])
-app.add_middleware(CORSMiddleware, allow_origins=origins(), allow_credentials=False, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "X-API-Key", "X-Session-Token", "X-Frame-Challenge", "X-Camera-Token", "X-Camera-Challenge"])
+app.add_middleware(CORSMiddleware, allow_origins=origins(), allow_credentials=False, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "X-API-Key", "X-Session-Token", "X-Frame-Challenge", "X-Camera-Token", "X-Camera-Challenge"], expose_headers=["Retry-After", "X-Request-ID"])
 app.include_router(session_api.router)
 app.include_router(second_camera_api.router)
 app.include_router(live_api.router)
@@ -126,7 +128,7 @@ def testing_ui_redirect():
 @app.get("/test-ui/{asset:path}", include_in_schema=False)
 def testing_ui(asset: str):
     # Only these public developer assets are served. Never expose .env or evidence.
-    if production() or asset not in {"", "index.html", "demo.html", "src/styles/main.css", "src/styles/demo.css", "src/main.js", "src/demo.js", "src/lib/api-client.mjs", "src/lib/generation-jobs.mjs"}:
+    if production() or asset not in {"", "index.html", "demo.html", "src/styles/main.css", "src/styles/demo.css", "src/main.js", "src/demo.js", "src/lib/api-client.mjs", "src/lib/generation-jobs.mjs", "src/lib/detection-rules.mjs"}:
         raise HTTPException(404, "Not found")
     path = SERVICE_DIR.parent / "frontend" / (asset or "index.html")
     if not path.is_file():

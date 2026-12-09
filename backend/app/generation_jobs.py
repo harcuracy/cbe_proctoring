@@ -6,7 +6,7 @@ import json
 import logging
 import os
 from types import SimpleNamespace
-from typing import Annotated
+from typing import Annotated, Literal
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -18,6 +18,7 @@ from app.database import get_db, SessionLocal
 from app.data_models import ExamGenerationJob
 from app.exam_api import require_admin
 from app.exam_generation import StrictModel
+from app.api_models import UTCModel
 from app.knowledge_api import (KnowledgeExamRequest, configured, exam_settings, generate_and_save,
                                opened, progress, sealed)
 from app import question_registry
@@ -42,6 +43,26 @@ class JobRequest(StrictModel):
 
 class BatchRequest(StrictModel):
     items: Annotated[list[JobRequest], Field(min_length=1, max_length=100)]
+
+
+class GenerationJobStatus(UTCModel):
+    job_id: str
+    candidate_id: str
+    status: Literal['queued', 'running', 'completed', 'failed']
+    attempts: int = Field(ge=0)
+    exam_id: str | None = Field(description="Set on completion; retrieve the private assignment server-side through GET /knowledge/exams/{exam_id}.")
+    error_code: str | None
+    error_message: str | None
+    created_at: datetime
+    completed_at: datetime | None
+
+
+class GenerationJobBatch(UTCModel):
+    items: list[GenerationJobStatus]
+
+
+class GenerationJobList(GenerationJobBatch):
+    has_more: bool
 
 
 def view(row):
@@ -93,17 +114,17 @@ def enqueue(items, principal, db):
         question_registry.release(db, organization, token)
 
 
-@router.post("", status_code=202)
+@router.post("", status_code=202, response_model=GenerationJobStatus)
 def submit(request: JobRequest, principal=Depends(require_admin), db: Session = Depends(get_db)):
     return enqueue([request], principal, db)[0]
 
 
-@router.post("/batch", status_code=202)
+@router.post("/batch", status_code=202, response_model=GenerationJobBatch)
 def submit_batch(request: BatchRequest, principal=Depends(require_admin), db: Session = Depends(get_db)):
     return {"items": enqueue(request.items, principal, db)}
 
 
-@router.get("")
+@router.get("", response_model=GenerationJobList)
 def list_jobs(limit: Annotated[int, Field(ge=1, le=100)] = 20,
               offset: Annotated[int, Field(ge=0)] = 0,
               principal=Depends(require_admin), db: Session = Depends(get_db)):
@@ -112,7 +133,7 @@ def list_jobs(limit: Annotated[int, Field(ge=1, le=100)] = 20,
     return {"items": [view(row) for row in rows[:limit]], "has_more": len(rows) > limit}
 
 
-@router.get("/{job_id}")
+@router.get("/{job_id}", response_model=GenerationJobStatus)
 def get_job(job_id: str, principal=Depends(require_admin), db: Session = Depends(get_db)):
     row = db.query(ExamGenerationJob).filter_by(id=job_id, organization_id=principal.organization_id).first()
     if not row:

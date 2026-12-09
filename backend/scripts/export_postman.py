@@ -68,15 +68,14 @@ def main():
             params = [p for p in operation.get('parameters', []) if p['in'] == 'query' and p.get('required')]
             if params:
                 url += '?' + '&'.join(p['name'] + '=' + str(example(p['schema'], p['name'])) for p in params)
-            public = path in ('/', '/health/live', '/health/ready', '/capabilities')
-            learner = ('/exam-attempts/{attempt_id}/' in path or path.endswith('/frame-challenge') or path.endswith('/analyze-frame')
-                       or path.endswith('/violation') or ('/demo-exams/' in path))
-            header = [] if public else [{'key': 'X-Session-Token' if learner else 'X-API-Key',
-                                        'value': '{{session_token}}' if learner else '{{api_key}}', 'type': 'text'}]
-            if path.startswith('/second-cameras/'):
-                header = [] if path.endswith('/claim') else [{'key': 'X-Camera-Token', 'value': '{{camera_token}}', 'type': 'text'}]
-                if path.endswith('/frame'):
-                    header.append({'key': 'X-Camera-Challenge', 'value': '{{camera_challenge}}', 'type': 'text'})
+            schemes = {name for requirement in operation.get('security', []) for name in requirement}
+            selected = next((name for name in ('CandidateSessionToken', 'PairedCameraToken', 'AdminApiKey') if name in schemes), None)
+            credential = {'CandidateSessionToken': ('X-Session-Token', '{{session_token}}'),
+                          'PairedCameraToken': ('X-Camera-Token', '{{camera_token}}'),
+                          'AdminApiKey': ('X-API-Key', '{{api_key}}')}
+            header = [] if selected is None else [{'key': credential[selected][0], 'value': credential[selected][1], 'type': 'text'}]
+            if path.startswith('/second-cameras/') and path.endswith('/frame'):
+                header.append({'key': 'X-Camera-Challenge', 'value': '{{camera_challenge}}', 'type': 'text'})
             if path.endswith('/analyze-frame'):
                 header.append({'key': 'X-Frame-Challenge', 'value': '{{frame_challenge}}', 'type': 'text'})
             request = {'method': method.upper(), 'header': header, 'url': url,
@@ -154,7 +153,7 @@ def main():
                 events.insert(0, {'listen': 'prerequest', **script(pre)})
             folder['item'].append({'name': method.upper() + ' ' + path, 'request': request, 'event': events, 'response': []})
     collection = {'info': {'name': 'Floor9 — all API endpoints',
-        'description': 'All documented operations. Send requests individually in workflow order; see TEST_ENDPOINTS.md. Credentials are placeholders. Writes, AI calls, shared settings and deletion require their environment flags.',
+        'description': 'All documented operations, with credentials selected from the OpenAPI security requirements. Start with FRONTEND_HANDOFF.md and DATA_HANDLING.md. Admin API keys belong only on your platform server; candidate tokens come from attempt issuance and camera tokens from QR claiming. All credential values here are placeholders. Send requests individually in workflow order. Errors and default rate limits are documented per operation; honor Retry-After when supplied. Writes, AI calls, shared settings and deletion require their environment flags.',
         'schema': 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'}, 'item': list(folders.values())}
     variables = {'base_url': 'https://dewv42evtpuvi.cloudfront.net', 'api_key': '', 'session_token': '',
         'session_id': '', 'frame_challenge': '', 'candidate_id': 'synthetic-postman-learner',

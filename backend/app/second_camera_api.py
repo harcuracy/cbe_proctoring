@@ -38,6 +38,14 @@ class ClaimRequest(StrictModel):
     claim_id: Secret
 
 
+class CameraClaimed(StrictModel):
+    pair_id: str
+    camera_token: str = Field(description="Secret camera-only credential. Keep on the paired phone; send as X-Camera-Token, never in URLs/logs.", json_schema_extra={"format": "password"})
+    exam_title: str
+    ice_servers: list[dict]
+    frame_interval_seconds: int
+
+
 class Description(StrictModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
     type: Literal["offer", "answer"]
@@ -144,7 +152,7 @@ def status(attempt_id: str, db: Session = Depends(get_db), x_session_token: str 
     return owner_state(row, attempt, session)
 
 
-@router.post("/second-cameras/{pair_id}/claim")
+@router.post("/second-cameras/{pair_id}/claim", response_model=CameraClaimed)
 def claim(pair_id: str, payload: ClaimRequest, db: Session = Depends(get_db)):
     attempt, session, row = camera(db, pair_id, None, claiming=True)
     limited("claim:" + pair_id, 10)

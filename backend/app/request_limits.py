@@ -18,6 +18,8 @@ LATENCY = Histogram("proctor_http_request_seconds", "HTTP request latency", ["me
 _redis = None
 _buckets = {}
 _lock = threading.Lock()
+DEFAULT_REQUESTS_PER_MINUTE = 600
+DEFAULT_FRAMES_PER_MINUTE = 120
 
 
 def redis_client():
@@ -77,9 +79,9 @@ class RuntimeMiddleware:
                 headers = dict(scope.get("headers", []))
                 identity = headers.get(b"x-session-token") or headers.get(b"x-api-key") or b"anonymous"
                 ip = (scope.get("client") or ("unknown",))[0]
-                if not await asyncio.to_thread(allowed, "ip:" + ip, integer("REQUESTS_PER_MINUTE", 600)):
+                if not await asyncio.to_thread(allowed, "ip:" + ip, integer("REQUESTS_PER_MINUTE", DEFAULT_REQUESTS_PER_MINUTE)):
                     return await JSONResponse({"detail": "Request rate limit exceeded"}, 429, headers={"Retry-After": "60"})(scope, receive, wrapped_send)
-                if path.endswith("/analyze-frame") and not await asyncio.to_thread(allowed, "frames:" + hashlib.sha256(identity).hexdigest(), integer("FRAMES_PER_MINUTE", 120)):
+                if path.endswith("/analyze-frame") and not await asyncio.to_thread(allowed, "frames:" + hashlib.sha256(identity).hexdigest(), integer("FRAMES_PER_MINUTE", DEFAULT_FRAMES_PER_MINUTE)):
                     return await JSONResponse({"detail": "Frame rate limit exceeded"}, 429, headers={"Retry-After": "60"})(scope, receive, wrapped_send)
             maximum = integer("MAX_FRAME_BYTES", 2097152) + 65536
             chunks, size = [], 0
