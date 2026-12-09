@@ -188,6 +188,17 @@ class SecurityTests(ServiceCase):
         with patch("app.request_limits.allowed", return_value=False):
             self.assertEqual(self.client.get("/sessions", headers=self.admin).status_code, 429)
 
+    def test_camera_decoding_never_uses_runtime_format_installation(self):
+        with patch.object(proctor.Image, 'open', side_effect=RuntimeError('Unexpected format discovery')) as discovery:
+            for data in (b'not an image', b'\xff\xd8\xffbroken', b'\x89PNG\r\n\x1a\nbroken'):
+                with self.assertRaises(HTTPException) as failure:
+                    proctor._decode_uploaded_image(data)
+                self.assertEqual(failure.exception.status_code, 400)
+            for extension in ('.png', '.jpg'):
+                _, encoded = cv2.imencode(extension, np.zeros((48, 64, 3), dtype=np.uint8))
+                self.assertEqual(proctor._decode_uploaded_image(encoded.tobytes()).shape, (48, 64, 3))
+            discovery.assert_not_called()
+
     def test_delete_purges_evidence_and_retains_minimal_audit(self):
         session = self.create()
         sid = session["session_id"]

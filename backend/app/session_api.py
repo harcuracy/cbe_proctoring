@@ -12,6 +12,8 @@ from typing import Literal
 import cv2
 import numpy as np
 from PIL import Image, UnidentifiedImageError
+from PIL.JpegImagePlugin import JpegImageFile
+from PIL.PngImagePlugin import PngImageFile
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import func, or_, and_
@@ -143,15 +145,23 @@ def _decode_uploaded_image(contents):
         raise HTTPException(400, "Empty camera frame received")
     if len(contents) > integer("MAX_FRAME_BYTES", 2097152):
         raise HTTPException(413, "Camera frame is too large")
+    # Select only our approved decoders. Ultralytics replaces Image.open with a
+    # fallback that attempts to install a HEIF plugin for unrecognized uploads.
+    if contents.startswith(b"\x89PNG\r\n\x1a\n"):
+        decoder = PngImageFile
+    elif contents.startswith(b"\xff\xd8\xff"):
+        decoder = JpegImageFile
+    else:
+        raise HTTPException(400, "Unable to decode camera frame; only JPEG and PNG images are accepted")
     try:
-        with Image.open(BytesIO(contents)) as image:
+        with decoder(BytesIO(contents)) as image:
             if image.format not in ("JPEG", "PNG"):
                 raise HTTPException(415, "Only JPEG and PNG images are accepted")
             width, height = image.size
             if width < 16 or height < 16 or width * height > integer("MAX_IMAGE_PIXELS", 2073600):
                 raise HTTPException(413, "Camera frame dimensions are outside allowed limits")
             image.verify()
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
         raise HTTPException(400, "Unable to decode camera frame") from exc
     decoded = cv2.imdecode(np.frombuffer(contents, np.uint8), cv2.IMREAD_COLOR)
     if decoded is None:
