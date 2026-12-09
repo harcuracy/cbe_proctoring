@@ -912,7 +912,7 @@ function init() {
     try {
       const {data} = await apiRequest('/vlm/status');
       setPill('vlm-state', data.enabled && data.configured ? 'Enabled' : 'Setup needed', data.enabled && data.configured ? 'good' : '');
-      $('vlm-config-note').textContent = `${data.provider} / ${data.model || 'model required'} · ${data.pending} pending. ${data.missing.length ? `Missing: ${data.missing.join(', ')}. Add the provider key in the private service environment.` : (data.enabled ? 'Visual verification enabled; unresolved proposals remain unscored.' : 'Set VLM_ENABLED=true and restart the service. Visual proposals stay unscored while disabled.')}`;
+      $('vlm-config-note').textContent = `${data.provider} / ${data.model || 'model required'} · ${data.pending} pending. ${data.missing.length ? `Missing: ${data.missing.join(', ')}. Add the provider key in the private service environment.` : (data.enabled ? 'AI assistance is available on request. No automatic AI reviews.' : 'AI assistance is disabled. You can still review detector evidence directly.')}`;
     } catch (err) { setNotice(`Could not check VLM setup: ${err.message}`, true); }
   });
   $('load-vlm').addEventListener('click', async () => {

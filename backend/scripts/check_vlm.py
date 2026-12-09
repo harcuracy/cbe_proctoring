@@ -17,7 +17,7 @@ async def main():
     parser.add_argument("--live", action="store_true", help="Make one billable call using three synthetic blank images, without real exam data")
     args = parser.parse_args()
     config = settings()
-    print(json.dumps({"provider": config.provider, "model": config.model, "enabled": config.enabled, "configured": not config.missing, "missing": config.missing, "visual_verification_required": True, "human_decision_required": True}))
+    print(json.dumps({"provider": config.provider, "model": config.model, "enabled": config.enabled, "configured": not config.missing, "review_mode": "admin_requested", "automatic_reviews_enabled": False, "vlm_required": False, "missing": config.missing, "visual_verification_required": True, "human_decision_required": True}))
     if not args.live:
         return 0
     if config.missing:

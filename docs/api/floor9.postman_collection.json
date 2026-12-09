@@ -1033,7 +1033,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/vlm-reviews",
-            "description": "Request Review"
+            "description": "Request optional AI review (may incur provider charges)"
           },
           "event": [
             {

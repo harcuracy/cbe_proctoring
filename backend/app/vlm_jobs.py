@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 def _packet(db, session_id, config, now, policy, signals):
     # Original proposal evidence has priority over recent context. A current
     # review cannot approve an old proposal using unrelated later frames.
-    waiting = db.query(VisualProposal).filter_by(session_id=session_id, status="pending", vlm_review_id=None).filter(VisualProposal.event_type.in_(EXPECTED_FACTS), VisualProposal.created_at >= now - timedelta(seconds=config.max_age_seconds)).order_by(VisualProposal.created_at).limit(8).all()
+    waiting = db.query(VisualProposal).filter_by(session_id=session_id, status="pending", vlm_review_id=None).filter(VisualProposal.event_type.in_(EXPECTED_FACTS)).order_by(VisualProposal.created_at).limit(8).all()
     frame_by_time, selected = {}, []
     for row in waiting:
         timestamp = row.created_at.isoformat() + "Z"
@@ -64,18 +64,19 @@ def _thumbnail(image):
 
 
 def queue_review(db, session, config, now, policy, signals):
+    """Admission for the authenticated admin request endpoint only."""
     pending = db.query(VlmReview).filter_by(session_id=session.id).filter(VlmReview.status.in_(("queued", "running"))).first()
     if pending:
         return {"vlm_status": pending.status, "vlm_review_id": pending.id}
     last = db.query(VlmReview).filter_by(session_id=session.id).order_by(VlmReview.created_at.desc()).first()
-    interval = config.interval_seconds if signals else max(config.interval_seconds, config.sample_seconds)
-    if last and (now - last.created_at).total_seconds() < interval:
+    if last and (now - last.created_at).total_seconds() < config.interval_seconds:
         return {"vlm_status": "cooldown", "vlm_review_id": last.id}
     if db.query(VlmReview).filter(VlmReview.status.in_(("queued", "running"))).count() >= config.max_pending:
         return {"vlm_status": "queue_full", "vlm_review_id": None}
     packet = _packet(db, session.id, config, now, policy, signals)
     if packet is None:
         return {"vlm_status": "buffering", "vlm_review_id": None}
+    packet["review_mode"] = "admin_requested"
     review = VlmReview(
         id=uuid.uuid4().hex, session_id=session.id, status="queued", provider=config.provider, model=config.model,
         config_fingerprint=config.fingerprint, input_encrypted=encrypt(json.dumps(packet).encode()).decode(),
@@ -103,8 +104,9 @@ def capture_for_review(db, session, image, analysis, policy, now):
     retained = db.query(VlmFrame.id).filter_by(session_id=session.id).order_by(VlmFrame.created_at.desc(), VlmFrame.id.desc()).limit(config.max_frames).all()
     keep_ids = [item.id for item in retained]
     db.query(VlmFrame).filter(VlmFrame.session_id == session.id, or_(VlmFrame.id.notin_(keep_ids), VlmFrame.created_at < now - timedelta(seconds=config.buffer_seconds))).delete(synchronize_session=False)
-    signals = sorted({event[0] for event in analysis["triggered_events"]} | {item["event_type"] for item in analysis.get("observations", [])})
-    return queue_review(db, session, config, now, policy, signals)
+    # Capture is local only. Neither detector hits nor regular samples may
+    # enqueue paid inference. An admin must explicitly request each review.
+    return {"vlm_status": "manual_only", "vlm_review_id": None}
 
 
 def maintain_jobs(config, now):
@@ -118,32 +120,8 @@ def maintain_jobs(config, now):
             row.status, row.completed_at, row.error_code = "skipped", now, "session_inactive_or_job_expired"
             row.lease_token = row.lease_expires_at = None
             mark_unavailable(db, row.id, now, "VLM verification expired or the session became inactive; no points applied.")
-        db.query(VisualProposal).filter(VisualProposal.status == "pending", or_(VisualProposal.session_id.in_(inactive), VisualProposal.created_at < now - timedelta(seconds=config.max_age_seconds))).update({"status": "unavailable", "completed_at": now, "reason_encrypted": encrypt(b"Verification unavailable or expired; human review is required. No points applied.").decode()}, synchronize_session=False)
+        db.query(VisualProposal).filter(VisualProposal.status == "pending", VisualProposal.session_id.in_(inactive)).update({"status": "unavailable", "completed_at": now, "reason_encrypted": encrypt(b"Session inactive; human review is required. No points applied.").decode()}, synchronize_session=False)
         db.commit()
-
-
-def queue_waiting_proposals(config, now):
-    """Queue exact saved evidence even if a one-image client sends no more frames."""
-    if not config.enabled or config.missing:
-        return
-    with SessionLocal() as db:
-        waiting = db.query(VisualProposal.session_id).filter_by(status="pending", vlm_review_id=None).filter(VisualProposal.event_type.in_(EXPECTED_FACTS))
-        session_ids = [row.id for row in db.query(ProctorSession.id).filter(ProctorSession.id.in_(waiting), ProctorSession.status == "active", ProctorSession.token_expires_at > now).order_by(ProctorSession.id).limit(10).all()]
-    from app.session_api import _get_effective_scoring_config
-    for session_id in session_ids:
-        try:
-            with SessionLocal() as db:
-                session = db.query(ProctorSession).filter_by(id=session_id, status="active").with_for_update(skip_locked=True).first()
-                if not session or session.token_expires_at <= now:
-                    continue
-                result = queue_review(db, session, config, now, _get_effective_scoring_config(db, session), ["visual_verification_requested"])
-                if result.get("vlm_queued_new"):
-                    # Enforce the same optimistic-session concurrency control as
-                    # uploads on SQLite, where FOR UPDATE is unavailable.
-                    session.version_id += 1
-                    db.commit()
-        except Exception:
-            logger.warning("Pending visual proposal could not be queued; it remains unscored")
 
 
 def claim_job(config, now):
@@ -154,6 +132,15 @@ def claim_job(config, now):
     with SessionLocal() as db:
         row = db.query(VlmReview).join(ProctorSession).filter(eligible, ProctorSession.status == "active", ProctorSession.token_expires_at > now).order_by(VlmReview.created_at).with_for_update(skip_locked=True).first()
         if row is None:
+            return None
+        packet = json.loads(decrypt(row.input_encrypted.encode()))
+        if packet.get("review_mode") != "admin_requested":
+            # A rollout must not resume automatic work queued by older builds.
+            row.status, row.error_code, row.completed_at = "skipped", "automatic_review_disabled", now
+            row.lease_token = row.lease_expires_at = None
+            db.query(VisualProposal).filter_by(vlm_review_id=row.id, status="pending").update(
+                {"vlm_review_id": None}, synchronize_session=False)
+            db.commit()
             return None
         if row.config_fingerprint != config.fingerprint or row.attempts >= config.max_attempts:
             row.status, row.error_code, row.completed_at = "failed", "configuration_changed_or_attempts_exhausted", now
@@ -223,7 +210,6 @@ async def process_one(config=None):
     if not config.enabled or config.missing:
         return False
     await asyncio.to_thread(maintain_jobs, config, datetime.utcnow())
-    await asyncio.to_thread(queue_waiting_proposals, config, datetime.utcnow())
     claimed = await asyncio.to_thread(claim_job, config, datetime.utcnow())
     if not claimed:
         return False

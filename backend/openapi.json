@@ -1875,7 +1875,7 @@
         "tags": [
           "VLM Advisory Review"
         ],
-        "summary": "Request Review",
+        "summary": "Request optional AI review (may incur provider charges)",
         "operationId": "request_review_sessions__session_id__vlm_reviews_post",
         "parameters": [
           {
@@ -5664,7 +5664,18 @@
           "visual_verification_required": {
             "type": "boolean",
             "title": "Visual Verification Required",
+            "description": "Detector proposals require evidence review before points; a human reviewer can resolve them without VLM.",
             "default": true
+          },
+          "vlm_required": {
+            "type": "boolean",
+            "title": "Vlm Required",
+            "default": false
+          },
+          "vlm_review_mode": {
+            "type": "string",
+            "title": "Vlm Review Mode",
+            "default": "admin_requested"
           },
           "phone_detected": {
             "type": "boolean",

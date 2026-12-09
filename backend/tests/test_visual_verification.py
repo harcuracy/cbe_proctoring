@@ -14,7 +14,7 @@ from app import face_analysis
 from app.database import SessionLocal
 from app.data_models import ProctorSession, ProctorEvent, VisualProposal, VlmReview, VlmFrame
 from app.evidence_storage import decrypt, encrypt
-from app.vlm_jobs import claim_job, finish_job, process_one, queue_waiting_proposals
+from app.vlm_jobs import claim_job, finish_job, process_one, maintain_jobs
 from app.vlm_provider import ProviderError
 
 
@@ -32,7 +32,7 @@ class VisualVerificationTests(ServiceCase):
             json={"decision": "accept", "reason": "Reviewing a historical laptop detection"})
         self.assertEqual(response.status_code, 409, response.text)
         self.assertEqual(self.status(session)["suspicious_score"], 0)
-        queue_waiting_proposals(CONFIG, datetime.utcnow())
+        self.assertFalse(asyncio.run(process_one(CONFIG)))
         historical = self.proposals(session)[0]
         self.assertIsNone(historical["vlm_review_id"])
         self.assertEqual(self.client.get(historical["snapshot_url"], headers=self.admin).status_code, 200)
@@ -47,7 +47,14 @@ class VisualVerificationTests(ServiceCase):
             db.query(VlmFrame).delete(synchronize_session=False)
             db.commit()
 
-    def upload(self, session, types=("phone_detected",), *, enabled=True, image=IMAGE, config=None):
+    def request_review(self, session, config=CONFIG, now=None):
+        with patch("app.vlm_api.settings", return_value=config), patch("app.vlm_api.datetime", wraps=datetime) as clock:
+            clock.utcnow.return_value = now or datetime.utcnow()
+            return self.client.post(f"/sessions/{session['session_id']}/vlm-reviews", headers=self.admin)
+
+    def upload(self, session, types=("phone_detected",), *, enabled=True, image=IMAGE, config=None, request_review=True):
+        # Verification tests explicitly invoke the admin endpoint after upload;
+        # production uploads themselves must never queue a paid review.
         objects = {name: name in types for name in ("phone_detected", "book_detected")}
         path, auth = f"/sessions/{session['session_id']}", self.token(session)
         challenge = self.client.post(path + "/frame-challenge", headers=auth).json()["challenge"]
@@ -55,7 +62,37 @@ class VisualVerificationTests(ServiceCase):
         with scene(pose=(0, 0, 0, "Straight"), gaze=0.5, mouth=0, objects=objects), patch("app.vlm_jobs.settings", return_value=config or replace(CONFIG, enabled=enabled)):
             response = self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": challenge}, files={"frame": ("test.jpg", encoded.tobytes(), "image/jpeg")})
         self.assertEqual(response.status_code, 200, response.text)
-        return response.json()
+        data = response.json()
+        if request_review and data["vlm_status"] == "manual_only":
+            requested = self.request_review(session, config or replace(CONFIG, enabled=enabled))
+            if requested.status_code == 202:
+                data.update(vlm_status=requested.json()["status"], vlm_review_id=requested.json()["id"])
+            else:
+                self.assertEqual(requested.status_code, 409, requested.text)
+                data["vlm_status"] = requested.json()["detail"].removeprefix("Review unavailable: ")
+        return data
+
+    def test_detector_evidence_needs_no_ai_call_and_human_can_accept_it(self):
+        session = self.create()
+        provider = AsyncMock()
+        with patch("app.vlm_graph.describe_frames", new=provider):
+            first = self.upload(session, request_review=False)
+            with patch.object(face_analysis, "COOLDOWN_SECONDS", 0):
+                second = self.upload(session, request_review=False)
+            self.assertFalse(asyncio.run(process_one(CONFIG)))
+        provider.assert_not_awaited()
+        self.assertEqual(first["vlm_status"], "manual_only")
+        self.assertEqual(first["visual_proposals"][0]["id"], second["visual_proposals"][0]["id"])
+        with SessionLocal() as db:
+            self.assertEqual(db.query(VlmReview).count(), 0)
+        maintain_jobs(CONFIG, datetime.utcnow() + timedelta(minutes=6))
+        proposal = self.proposals(session)[0]
+        self.assertEqual(proposal["status"], "pending")
+        requested = self.client.post(f"/sessions/{session['session_id']}/visual-proposals/{proposal['id']}/review",
+            headers=self.admin, json={"decision": "accept", "reason": "Administrator reviewed the detector evidence"})
+        self.assertEqual(requested.status_code, 200, requested.text)
+        self.assertEqual(self.status(session)["suspicious_score"], 10)
+        self.assertIsNone(requested.json()["vlm_review_id"])
 
     def status(self, session):
         return self.client.get(f"/sessions/{session['session_id']}", headers=self.token(session)).json()
@@ -237,7 +274,9 @@ class VisualVerificationTests(ServiceCase):
         with SessionLocal() as db:
             db.get(VlmReview, "e" * 32).status = "completed"
             db.commit()
-        queue_waiting_proposals(config, datetime.utcnow())
+        self.assertFalse(asyncio.run(process_one(config)))
+        self.assertIsNone(self.proposals(session)[0]["vlm_review_id"])
+        self.assertEqual(self.request_review(session, config).status_code, 202)
         proposal = self.proposals(session)[0]
         self.assertTrue(proposal["vlm_review_id"])
         saved = self.packet(proposal["vlm_review_id"])
@@ -282,7 +321,9 @@ class VisualVerificationTests(ServiceCase):
         self.assertEqual([p["event_type"] for p in original["proposals"]], ["phone_detected"])
         self.complete(original)
         self.assertEqual(self.status(session)["suspicious_score"], 10)
-        queue_waiting_proposals(CONFIG, datetime.utcnow() + timedelta(seconds=61))
+        self.assertFalse(asyncio.run(process_one(CONFIG)))
+        self.assertIsNone(next(row for row in self.proposals(session) if row["event_type"] == "book_detected")["vlm_review_id"])
+        self.assertEqual(self.request_review(session, now=datetime.utcnow() + timedelta(seconds=61)).status_code, 202)
         proposals = {row["event_type"]: row for row in self.proposals(session)}
         book = proposals["book_detected"]
         self.assertTrue(book["vlm_review_id"])

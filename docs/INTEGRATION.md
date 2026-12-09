@@ -327,7 +327,7 @@ telemetry/manual offenses can add duplicate points.
 
 ## Detection validation belongs to the AI team
 
-### Visual evidence verification through LangGraph (v3.3)
+### Detector evidence and optional AI review
 
 **Visual detector hits are proposals, not accepted offenses.** An image or a
 frame sampled from video first produces an unscored `VisualProposal`. Only a
@@ -336,14 +336,18 @@ can admit it to the existing scored review-event log. This supersedes v3.2's
 immediate detector scoring and advisory-only VLM behavior. Historical scores
 and events are preserved, without retroactive acceptance/rejection.
 
-The flow is `detector -> pending proposal + original evidence -> LangGraph
-VLM check -> validated per-proposal verdict -> accepted review signal OR
-unscored rejection/uncertainty`. A supported visible fact is not proof of
+The default flow is `detector -> pending proposal + original evidence ->
+authorized human review`. No hosted AI call is needed to detect an object,
+save evidence, or accept/reject a proposal. An admin can optionally request a
+LangGraph VLM check for selected evidence. A supported visible fact is not proof of
 cheating. No VLM output can terminate an exam or choose arbitrary points.
 Human review and the existing `/review` decision endpoint remain necessary
 for adverse exam decisions.
 
-Frame responses add `visual_verification_required=true` and
+Frame responses use `vlm_required=false`, `vlm_review_mode=admin_requested`,
+and `vlm_status=manual_only` when optional AI review is configured.
+`visual_verification_required=true` means evidence still needs review before
+points are accepted; it does not require a VLM. Responses include
 `visual_proposals` summaries (`id`, `event_type`, `status`, `proposed_points`,
 `vlm_review_id`). Use each proposal's own review link, not the frame-level
 review ID, which may identify another job already in progress.
@@ -354,7 +358,13 @@ these images. Identity mismatch proposals use `human_required`: the VLM is
 not an identity or liveness verifier. Normal head/gaze/mouth movement remains
 zero-point observation data and never becomes an automatic offense proposal.
 
-Supported visual checks are phone, book,
+Phone and book detection use the local YOLO model. Face presence, additional
+faces, head/gaze estimates and image-quality checks also run locally. The current
+COCO model has no glasses class; glasses detection is not implemented and needs
+suitable trained weights and evaluation. No VLM is used as a glasses-detector
+substitute. Ordinary glasses alone do not establish a policy violation.
+
+Supported optional AI visual checks are phone, book,
 additional faces in an individual room, no visible face, and a dark/obstructed
 image. Each check must match a supplied proposal ID and event type, identify
 the specific visible fact, and cite the exact original triggering frame.
@@ -388,21 +398,30 @@ upload endpoint or audio analysis; the platform samples video into the
 existing image-upload API. Sparse samples cannot establish sustained behavior
 or what occurred between frames.
 
-With `VLM_ENABLED=true` and valid private provider settings, uploads enqueue
-verification asynchronously. The upload never waits for hosted inference.
-Supported providers are OpenAI, Gemini and RunPod. OpenAI configuration uses
-`VLM_PROVIDER=openai`, `VLM_MODEL=gpt-5.4-mini` and a server-only
-`OPENAI_API_KEY`; requests go to the official API with `store=false`.
-Default limits are four frames resized to at most 640 pixels on the long edge,
-three-second rolling-buffer sampling, twenty-second buffer expiry, sixty-second
-review intervals, 120-second unflagged context sampling, 100 pending jobs,
-two total attempts, a 45-second request deadline and five-minute job expiry.
-Original pending proposal images are retained separately and prioritized over
-recent context, so delayed jobs never approve an old claim using a later image.
-A proposal created after a job was frozen waits for another job. The worker
-can queue it later even when the client sends no more frames. Pending work
-remains subject to admission/cost limits; concurrent admissions on separate
-replicas may briefly exceed the global count.
+With `VLM_ENABLED=true` and valid private provider settings, uploads keep a
+small encrypted local frame buffer for optional context. **Uploads, detector
+signals, periodic timers and background scans never enqueue hosted AI reviews.**
+Only an authenticated admin `POST /sessions/{id}/vlm-reviews` can enqueue one.
+Neither candidate tokens nor API request bodies can enable automatic review.
+Pending detector evidence stays available for direct human review; it does not
+expire after five minutes while the session remains active. A successful AI
+review can resolve only proposals frozen into that specific request. New
+proposals wait for human review or a separate explicit admin request.
+
+Supported providers are OpenAI, Gemini and RunPod. Provider configuration is
+private; no browser receives credentials. Default limits are four frames resized
+to at most 640 pixels on the long edge, three-second rolling-buffer sampling,
+twenty-second buffer expiry, a sixty-second cooldown between admin requests,
+100 pending jobs, two total attempts, a 45-second request deadline and five-minute
+job expiry. `VLM_SAMPLE_INTERVAL_SECONDS` is a legacy ignored setting; there are
+no periodic AI reviews. Concurrent admissions on separate replicas may briefly
+exceed the global queue count. These limits are not a hard monetary budget.
+
+On upgrade, queued/reclaimed jobs without the new server-owned
+`review_mode=admin_requested` marker are skipped without calling the provider;
+linked pending proposals return to direct review. A provider call already in
+flight on an older process can still complete during rollout. Historical scores,
+completed reviews and evidence remain readable.
 
 **Disabled/unconfigured VLM, timeout, provider failure, malformed results,
 queue pressure and expired jobs never fall back to accepting detector points.**
@@ -441,7 +460,8 @@ existing reviewer authorization. Candidate tokens cannot retrieve full model
 results or pending proposal evidence:
 
 - `GET /vlm/status`: redacted provider setup and institution queue counts;
-  includes `visual_verification_required=true`, `human_decision_required=true`.
+  includes `review_mode=admin_requested`, `automatic_reviews_enabled=false`,
+  `vlm_required=false`, and `human_decision_required=true`.
 - `GET /sessions/{id}/visual-proposals?limit=50&offset=0`: proposal states,
   original proposed points, verification reason, linked `vlm_review_id`,
   `accepted_event_id`, and authenticated original `snapshot_url`.
@@ -455,7 +475,8 @@ results or pending proposal evidence:
   responses.
 - `GET /sessions/{id}/vlm-reviews?limit=20&offset=0`: review jobs/results.
 - `POST /sessions/{id}/vlm-reviews`: request pending-proposal verification or
-  a general context review (`202`); respects existing pending jobs/admission
+  a general context review (`202`). This explicit request can incur provider
+  charges, including bounded retries. It respects existing pending jobs/admission
   limits. `409` indicates buffering/cooldown/full queue/inactive session;
   `503` indicates disabled/unconfigured provider.
 - `GET /sessions/{id}/vlm-reviews/{review_id}`: result and job status.

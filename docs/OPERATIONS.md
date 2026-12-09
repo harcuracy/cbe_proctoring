@@ -139,7 +139,7 @@ and access controls; account for this in storage capacity estimates.
 | `FRAMES_PER_MINUTE`, `REQUESTS_PER_MINUTE` | Default 120 per credential and 600 per IP; size for approved traffic |
 | `INFERENCE_CONCURRENCY` | Per-process admitted inference requests, default 2; model calls are locked |
 | `RETENTION_DAYS`, `AUDIT_RETENTION_DAYS` | Default 30 and 90; institution must approve appropriate policies |
-| `ENABLE_PHONE_DETECTION` | Enables YOLO phone/book/laptop heuristics; default true |
+| `ENABLE_PHONE_DETECTION` | Enables YOLO phone/book heuristics; default true |
 | `YOLO_MODEL`, `YOLO_SHA256` | Approved local weight file and verified SHA-256; no runtime download |
 | `MODEL_LICENSE_APPROVED` | Must be true for production YOLO use after licensing review |
 | `AUTO_TERMINATE` | Must remain false; human review makes adverse exam decisions |
@@ -156,7 +156,10 @@ startup succeed. They are operator attestations, not evidence of compliance.
 ### Hosted VLM setup (Gemini first; RunPod alternative)
 
 The LangGraph verification module is installed by the hashed requirements lock.
-In v3.3 every visual detector hit remains an unscored proposal until its own
+Local detection runs without hosted AI. Uploads never queue AI reviews. Only
+an authenticated admin `POST /sessions/{id}/vlm-reviews` starts optional hosted
+review; each request may incur provider charges. Every visual detector hit
+remains an unscored proposal until its own
 evidence is VLM-supported or explicitly human-reviewed. Disabled/missing/failed
 verification does not fall back to automatic detector points. General context
 reviews remain advisory, while accepted visual proposals may add the existing
@@ -232,11 +235,13 @@ image is enough to request a visible-fact check. General context reviews
 without proposals require at least three spaced frames.
 
 Limits are documented in `.env.example`: default 45-second request deadline,
-four frames, three-second sampling, 60-second review interval, 120-second
-periodic sampling, 100 pending jobs, two total attempts, and five-minute job
+four frames, three-second local buffer sampling, 60-second admin-request
+cooldown, 100 pending jobs, two total attempts, and five-minute job
 expiry. One background hosted request runs at a time per service process.
 Retries use a bounded delay; a process crash can repeat a provider call.
-Size queue limits/worker count against provider quotas and measured cost.
+There are no periodic or detector-triggered hosted reviews. The legacy
+`VLM_SAMPLE_INTERVAL_SECONDS` setting is ignored. Queue and retry limits are
+not a monetary spending cap. Size worker counts against measured usage.
 No VLM network request holds the frame-upload database transaction open.
 Provider response bodies, prompts, pixels and keys are not logged; external
 LangSmith tracing is disabled around graph execution.

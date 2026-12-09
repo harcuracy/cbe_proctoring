@@ -37,6 +37,7 @@ ASSESSMENT = {
 def packet():
     now = datetime.utcnow()
     return {
+        "review_mode": "admin_requested",
         "frames": [{"timestamp": (now - timedelta(seconds=6 - 3 * i)).isoformat() + "Z", "image_base64": base64.b64encode(JPEG.tobytes()).decode()} for i in range(3)],
         "policy": {"shared_exam_room": True, "allow_scratch_paper": True, "allow_books": False},
         "signals": ["observation_head_orientation"],
@@ -190,7 +191,7 @@ class VlmJobTests(ServiceCase):
             db.commit()
             return row.id
 
-    def test_upload_queues_three_encrypted_frames_without_calling_provider_and_worker_is_advisory(self):
+    def test_only_admin_request_queues_encrypted_frames_and_context_review_is_advisory(self):
         session = self.create()
         sid, now = session["session_id"], datetime.utcnow()
         with SessionLocal() as db:
@@ -203,9 +204,17 @@ class VlmJobTests(ServiceCase):
         with scene(), patch("app.vlm_jobs.settings", return_value=CONFIG), patch("app.vlm_graph.describe_frames", new=provider):
             response = self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": challenge}, files={"frame": ("sample.jpg", JPEG.tobytes(), "image/jpeg")})
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["vlm_status"], "queued")
+        self.assertEqual(response.json()["vlm_status"], "manual_only")
+        self.assertFalse(response.json()["vlm_required"])
+        with patch("app.vlm_graph.describe_frames", new=provider):
+            self.assertFalse(asyncio.run(process_one(CONFIG)))
         provider.assert_not_awaited()
-        review_id = response.json()["vlm_review_id"]
+        for headers in (auth, {}, self.other_admin):
+            self.assertIn(self.client.post(path + "/vlm-reviews", headers=headers).status_code, (401, 403, 404))
+        with patch("app.vlm_api.settings", return_value=CONFIG):
+            requested = self.client.post(path + "/vlm-reviews", headers=self.admin)
+        self.assertEqual(requested.status_code, 202, requested.text)
+        review_id = requested.json()["id"]
         with SessionLocal() as db:
             row = db.get(VlmReview, review_id)
             self.assertNotIn("image_base64", row.input_encrypted)
@@ -234,8 +243,31 @@ class VlmJobTests(ServiceCase):
                 result = capture_for_review(db, stored, IMAGE, {"triggered_events": [], "observations": []}, DEFAULT_SCORING_CONFIG, now + timedelta(seconds=3 * i))
             db.commit()
             self.assertLessEqual(db.query(VlmFrame).filter_by(session_id=stored.id).count(), CONFIG.max_frames)
+            self.assertEqual(db.query(VlmReview).filter_by(session_id=stored.id).count(), 0)
+            self.assertEqual(result["vlm_status"], "manual_only")
+            first = queue_review(db, stored, CONFIG, now + timedelta(seconds=22), DEFAULT_SCORING_CONFIG, ["manual_review_requested"])
+            second = queue_review(db, stored, CONFIG, now + timedelta(seconds=23), DEFAULT_SCORING_CONFIG, ["manual_review_requested"])
+            self.assertEqual(first["vlm_review_id"], second["vlm_review_id"])
             self.assertEqual(db.query(VlmReview).filter_by(session_id=stored.id).count(), 1)
-            self.assertEqual(result["vlm_status"], "queued")
+            db.commit()
+
+    def test_legacy_automatic_job_is_cancelled_without_calling_provider(self):
+        session = self.create()
+        review_id = self.seed(session)
+        with SessionLocal() as db:
+            row = db.get(VlmReview, review_id)
+            legacy = json.loads(decrypt(row.input_encrypted.encode()))
+            legacy.pop("review_mode")
+            row.input_encrypted = encrypt(json.dumps(legacy).encode()).decode()
+            db.commit()
+        provider = AsyncMock()
+        with patch("app.vlm_graph.describe_frames", new=provider):
+            self.assertFalse(asyncio.run(process_one(CONFIG)))
+        provider.assert_not_awaited()
+        with SessionLocal() as db:
+            row = db.get(VlmReview, review_id)
+            self.assertEqual(row.status, "skipped")
+            self.assertEqual(row.error_code, "automatic_review_disabled")
 
     def test_lease_recovery_and_stale_completion_cannot_overwrite_new_claim(self):
         session, now = self.create(), datetime.utcnow()

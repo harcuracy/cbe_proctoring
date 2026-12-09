@@ -298,7 +298,9 @@ class FrameAnalysisResponse(UTCModel):
     vlm_status: str = "disabled"
     vlm_review_id: str | None = None
     visual_proposals: list[VisualProposalSummary] = Field(default_factory=list)
-    visual_verification_required: bool = True
+    visual_verification_required: bool = Field(default=True, description="Detector proposals require evidence review before points; a human reviewer can resolve them without VLM.")
+    vlm_required: bool = False
+    vlm_review_mode: str = "admin_requested"
     phone_detected: bool
     camera_obstructed: bool = False
     book_detected: bool = False

@@ -37,6 +37,7 @@ def vlm_status(db: Session = Depends(get_db), x_api_key: str | None = Header(Non
     return {
         "enabled": config.enabled, "configured": not config.missing, "provider": config.provider, "model": config.model,
         "missing": config.missing, "advisory_only": False, "visual_verification_required": True, "human_decision_required": True, "orchestration": "langgraph",
+        "review_mode": "admin_requested", "automatic_reviews_enabled": False, "vlm_required": False,
         "graph": ["prepare_context", "describe_frames", "validate_evidence", "insufficient_evidence (if invalid)", "persist_result_and_resolve_verified_proposals"],
         "pending": query.filter(VlmReview.status.in_(("queued", "running"))).count(),
         "completed": query.filter_by(status="completed").count(),
@@ -60,7 +61,8 @@ def list_reviews(session_id: int, limit: int = Query(20, ge=1, le=100), offset: 
     return results
 
 
-@router.post("/sessions/{session_id}/vlm-reviews", response_model=VlmReviewResponse, status_code=202)
+@router.post("/sessions/{session_id}/vlm-reviews", response_model=VlmReviewResponse, status_code=202,
+             summary="Request optional AI review (may incur provider charges)")
 def request_review(session_id: int, db: Session = Depends(get_db), x_api_key: str | None = Header(None)):
     session, principal = _admin_session(db, session_id, x_api_key)
     _require_active_session(session)
