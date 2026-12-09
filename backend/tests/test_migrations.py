@@ -9,16 +9,46 @@ from sqlalchemy import Column, MetaData, Table, create_engine, inspect, text
 from test_helpers import ServiceCase
 from app.settings import SERVICE_DIR
 from app.database import Base
-from app.data_models import ProctorSession, ProctorScoringConfig
+from app.data_models import CourseExamAttempt, ProctorEvent, ProctorSession, ProctorScoringConfig
 
 
 class MigrationTests(unittest.TestCase):
+    def test_reviewed_points_upgrade_preserves_answers_and_does_not_backfill(self):
+        with tempfile.TemporaryDirectory(prefix="proctor-reviewed-migration-") as directory:
+            engine = create_engine("sqlite:///" + (Path(directory) / "v11.db").as_posix())
+            metadata = MetaData()
+            for model, excluded in ((CourseExamAttempt, {"reviewed_violation_score"}),
+                                    (ProctorEvent, {"exam_policy_points"})):
+                Table(model.__tablename__, metadata, *(Column(c.name, c.type, primary_key=c.primary_key, nullable=True)
+                    for c in model.__table__.columns if c.name not in excluded))
+            metadata.create_all(engine)
+            with engine.begin() as connection:
+                connection.execute(text("INSERT INTO course_exam_attempts(id,status,violation_score,answers_encrypted) VALUES('existing','active',5,'unchanged-encrypted-answers')"))
+                connection.execute(text("INSERT INTO proctor_events(id,event_type,points) VALUES(1,'phone_detected',10)"))
+                config = Config(str(SERVICE_DIR / "alembic.ini"))
+                config.attributes["connection"] = connection
+                command.stamp(config, "0011_second_camera")
+                command.upgrade(config, "head")
+                attempt = connection.execute(text("SELECT * FROM course_exam_attempts")).mappings().one()
+                self.assertEqual(attempt["status"], "active")
+                self.assertEqual(attempt["violation_score"], 5)
+                self.assertEqual(attempt["reviewed_violation_score"], 0)
+                self.assertEqual(attempt["answers_encrypted"], "unchanged-encrypted-answers")
+                event = connection.execute(text("SELECT * FROM proctor_events")).mappings().one()
+                self.assertEqual(event["points"], 10)
+                self.assertIsNone(event["exam_policy_points"])
+            engine.dispose()
+
     def test_movement_upgrade_preserves_existing_session(self):
         with tempfile.TemporaryDirectory(prefix="proctor-movement-migration-") as directory:
             engine = create_engine("sqlite:///" + (Path(directory) / "v3.db").as_posix())
             metadata = MetaData()
             Table("proctor_sessions", metadata, *(Column(c.name, c.type, primary_key=c.primary_key, nullable=True)
                 for c in ProctorSession.__table__.columns if c.name != "movement_warning_state"))
+            # A stamped v3 database already has its event table. Later migrations
+            # legitimately add columns there even when this test inserts no events.
+            Table("proctor_events", metadata, *(Column(c.name, c.type, primary_key=c.primary_key, nullable=True)
+                for c in ProctorEvent.__table__.columns if c.name != "exam_policy_points"))
             metadata.create_all(engine)
             with engine.begin() as connection:
                 connection.execute(text("INSERT INTO proctor_sessions(id,session_token,status,suspicious_score) VALUES(1,'existing-token','active',7)"))

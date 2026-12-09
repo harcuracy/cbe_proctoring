@@ -98,6 +98,7 @@ def _to_status_response(session, spoken_warning=None, max_score_threshold=None):
                     voice_warning_count=attempt.voice_warnings, focus_warning_count=attempt.focus_warnings,
                     head_turn_warning_count=attempt.head_turn_warnings, gaze_away_warning_count=attempt.gaze_away_warnings,
                     exam_violation_score=attempt.violation_score,
+                    exam_reviewed_violation_score=attempt.reviewed_violation_score,
                     exam_policy_warning=json.loads(attempt.visual_state_json).get("latest_warning"))
     data.update(session_id=session.id, state_version=session.version_id, candidate_name=session.candidate_name or session.candidate_id, risk_level=calculate_risk(session.suspicious_score, threshold), warning_level=calculate_warning_level(session.suspicious_score, session.status == "terminated", threshold), terminate_exam=session.status == "terminated", spoken_warning=spoken_warning)
     return SessionStatusResponse(**data)
@@ -111,7 +112,7 @@ def _to_detail_response(db, session, threshold=None):
 
 def _to_event_response(event):
     observation = event.event_type.startswith("observation_") or (event.event_type == "heartbeat_gap" and event.points == 0)
-    return EventResponse(id=event.id, event_type=event.event_type, description=event.description, points=event.points, category="observation" if observation else "review_signal", snapshot_url=f"/sessions/{event.session_id}/events/{event.id}/snapshot" if event.snapshot_path else None, created_at=event.created_at)
+    return EventResponse(id=event.id, event_type=event.event_type, description=event.description, points=event.points, exam_policy_points=event.exam_policy_points, category="observation" if observation else "review_signal", snapshot_url=f"/sessions/{event.session_id}/events/{event.id}/snapshot" if event.snapshot_path else None, created_at=event.created_at)
 
 
 def _enqueue(db, session, data, revoked=False):
@@ -483,6 +484,10 @@ def update_event_score(session_id: int, event_id: int, payload: EventScoreUpdate
         event.description = payload.description.strip()
     db.flush()
     session.suspicious_score = int(db.query(func.coalesce(func.sum(ProctorEvent.points), 0)).filter_by(session_id=session_id).scalar())
+    from app.attempt_api import sync_reviewed_event_points
+    proposal = db.query(VisualProposal).filter_by(accepted_event_id=event.id).first()
+    reviewed_points = event.points if not proposal or proposal.status == "human_accepted" else 0
+    sync_reviewed_event_points(db, session, event, reviewed_points, datetime.utcnow())
     _apply_termination_if_needed(session, datetime.utcnow(), _get_effective_scoring_config(db, session))
     _finish(db, session)
     return _to_detail_response(db, session, _get_effective_scoring_config(db, session)["max_score_threshold"])
@@ -497,9 +502,13 @@ def record_manual_offense(session_id: int, payload: ManualOffenseRequest, db: Se
         raise HTTPException(422, "Description is required")
     if payload.event_type.strip().startswith("observation_") or payload.event_type.strip() == "heartbeat_gap":
         raise HTTPException(422, "Neutral observation event types are reserved for automated observations")
-    db.add(ProctorEvent(session_id=session_id, event_type=payload.event_type.strip(), description=payload.description.strip(), points=payload.points))
+    event = ProctorEvent(session_id=session_id, event_type=payload.event_type.strip(), description=payload.description.strip(), points=payload.points)
+    db.add(event)
+    db.flush()
     session.suspicious_score += payload.points
     session.latest_event = payload.description.strip()
+    from app.attempt_api import sync_reviewed_event_points
+    sync_reviewed_event_points(db, session, event, event.points, datetime.utcnow())
     _audit(db, principal, "manual_offense_added", session.id, points=payload.points, event_type=payload.event_type)
     _apply_termination_if_needed(session, datetime.utcnow(), _get_effective_scoring_config(db, session))
     _finish(db, session)

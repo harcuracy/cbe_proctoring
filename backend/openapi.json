@@ -5145,6 +5145,11 @@
             "type": "integer",
             "title": "Violation Score"
           },
+          "reviewed_violation_score": {
+            "type": "integer",
+            "title": "Reviewed Violation Score",
+            "default": 0
+          },
           "latest_policy_warning": {
             "anyOf": [
               {
@@ -6006,6 +6011,18 @@
             "title": "Category",
             "default": "review_signal"
           },
+          "exam_policy_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Policy Points",
+            "description": "Human-reviewed points included in the controlled attempt total; null means not included."
+          },
           "snapshot_url": {
             "anyOf": [
               {
@@ -6365,6 +6382,11 @@
           "exam_violation_score": {
             "type": "integer",
             "title": "Exam Violation Score",
+            "default": 0
+          },
+          "exam_reviewed_violation_score": {
+            "type": "integer",
+            "title": "Exam Reviewed Violation Score",
             "default": 0
           },
           "exam_policy_warning": {
@@ -8167,6 +8189,11 @@
             "title": "Exam Violation Score",
             "default": 0
           },
+          "exam_reviewed_violation_score": {
+            "type": "integer",
+            "title": "Exam Reviewed Violation Score",
+            "default": 0
+          },
           "exam_policy_warning": {
             "anyOf": [
               {
@@ -8420,6 +8447,11 @@
           "exam_violation_score": {
             "type": "integer",
             "title": "Exam Violation Score",
+            "default": 0
+          },
+          "exam_reviewed_violation_score": {
+            "type": "integer",
+            "title": "Exam Reviewed Violation Score",
             "default": 0
           },
           "exam_policy_warning": {
@@ -8689,6 +8721,11 @@
           "exam_violation_score": {
             "type": "integer",
             "title": "Exam Violation Score",
+            "default": 0
+          },
+          "exam_reviewed_violation_score": {
+            "type": "integer",
+            "title": "Exam Reviewed Violation Score",
             "default": 0
           },
           "exam_policy_warning": {

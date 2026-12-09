@@ -140,6 +140,7 @@ class AttemptState(UTCModel):
     head_turn_warnings: int
     gaze_away_warnings: int
     violation_score: int
+    reviewed_violation_score: int = 0
     latest_policy_warning: str | None
     answer_revision: int
     answers: dict
@@ -159,6 +160,7 @@ def state(db, attempt):
         focus_warnings=attempt.focus_warnings, answer_revision=attempt.answer_revision, answers=opened(attempt.answers_encrypted),
         head_turn_warnings=attempt.head_turn_warnings, gaze_away_warnings=attempt.gaze_away_warnings,
         violation_score=attempt.violation_score, latest_policy_warning=json.loads(attempt.visual_state_json).get("latest_warning"),
+        reviewed_violation_score=attempt.reviewed_violation_score,
         exam=exam if attempt.client_id else None)
 
 
@@ -172,7 +174,8 @@ def close(db, attempt, session, reason, status="policy_stopped", *, commit=True)
         session.review_required = True
     session.latest_event = "Exam attempt closed: " + reason
     _audit(db, Principal(session.organization_id, "system", "exam-policy"), "exam_attempt_closed", session.id,
-           attempt_id=attempt.id, reason=reason, status=status)
+           attempt_id=attempt.id, reason=reason, status=status, violation_score=attempt.violation_score,
+           reviewed_violation_score=attempt.reviewed_violation_score)
     if commit:
         _finish(db, session)
 
@@ -215,6 +218,40 @@ def apply_policy_limits(db, attempt, session, policy, *, commit=True):
         close(db, attempt, session, "focus_warning_limit", commit=commit)
         return True
     return False
+
+
+def sync_reviewed_event_points(db, session, event, points, current):
+    """Apply a reviewed event's delta exactly once; the session is locked by caller.
+
+    New contributions require an active attempt. Corrections to previously
+    counted events remain possible after closure but never reopen an attempt.
+    """
+    if event.event_type.startswith("observation_") or event.event_type == "heartbeat_gap":
+        return
+    attempt = db.query(CourseExamAttempt).filter_by(session_id=session.id).with_for_update().first()
+    if not attempt:
+        return
+    refresh(db, attempt, session, commit=False, current=current)
+    if event.exam_policy_points is None and attempt.status != "active":
+        return
+    previous = event.exam_policy_points or 0
+    points = max(0, int(points))
+    delta = points - previous
+    event.exam_policy_points = points
+    if not delta:
+        return
+    attempt.reviewed_violation_score += delta
+    attempt.violation_score += delta
+    message = f"Reviewed proctoring points: {event.event_type} {delta:+d}; total {attempt.violation_score}."
+    temporal = json.loads(attempt.visual_state_json)
+    temporal["latest_warning"] = message
+    attempt.visual_state_json = json.dumps(temporal)
+    _audit(db, Principal(session.organization_id, "system", "exam-policy"), "exam_reviewed_points_updated", session.id,
+           attempt_id=attempt.id, event_id=event.id, previous_points=previous, points=points,
+           delta=delta, total_policy_points=attempt.violation_score,
+           reviewed_violation_score=attempt.reviewed_violation_score)
+    if attempt.status == "active":
+        apply_policy_limits(db, attempt, session, ExamPolicy.model_validate_json(attempt.policy_json), commit=False)
 
 
 def camera_policy(db, session, analysis, current):
@@ -260,21 +297,21 @@ def camera_policy(db, session, analysis, current):
     return None
 
 
-def refresh(db, attempt, session):
+def refresh(db, attempt, session, *, commit=True, current=None):
     if attempt.status not in ("ready", "active"):
         return
-    current = now()
+    current = current or now()
     if session.status != "active":
-        close(db, attempt, session, "proctor_session_ended")
+        close(db, attempt, session, "proctor_session_ended", commit=commit)
     elif attempt.status == "ready" and current >= attempt.setup_deadline:
-        close(db, attempt, session, "setup_expired", "expired")
+        close(db, attempt, session, "setup_expired", "expired", commit=commit)
     elif attempt.status == "active":
         if current >= attempt.deadline:
-            close(db, attempt, session, "deadline_reached", "timed_out")
+            close(db, attempt, session, "deadline_reached", "timed_out", commit=commit)
         elif not attempt.last_monitor_at or current - attempt.last_monitor_at > timedelta(seconds=30):
-            close(db, attempt, session, "monitoring_disconnected")
+            close(db, attempt, session, "monitoring_disconnected", commit=commit)
         elif attempt.unhealthy_since and current - attempt.unhealthy_since >= timedelta(seconds=15):
-            close(db, attempt, session, "monitoring_requirements_lost")
+            close(db, attempt, session, "monitoring_requirements_lost", commit=commit)
 
 
 def load(db, attempt_id, api_key, token):

@@ -453,11 +453,25 @@ Proposal states are:
 The service owns point values. Completion uses the lower of the original
 proposed value and current configured value, and rechecks current book/room
 permissions. Model text cannot supply scores or new event types. Accepted
-signals may set `review_required` at the existing threshold; they never stop
-an exam automatically. Duplicate completions cannot add points twice. Human
+signals may set `review_required` at the existing review-risk threshold.
+VLM-only support never closes a controlled exam. Human acceptance, manual
+incidents and eligible administrator point edits also contribute to an active
+controlled attempt's `violation_score`. Its enabled total limit can submit
+saved answers or stop for review according to the issued exam policy. These
+points never deduct academic marks. Duplicate completions cannot add points twice. Human
 review is explicit and requires a reason; it can accept/reject a proposal or
 withdraw previously accepted points. Clearing the session's review flag still
 uses the existing session review workflow.
+
+The attempt's `reviewed_violation_score` shows the human-reviewed portion of
+its combined total. Session/frame status exposes it as
+`exam_reviewed_violation_score`; event responses expose `exam_policy_points`
+(`null` means not included). Rejections and edits apply only the contribution
+delta, including corrections after closure, without reopening the attempt.
+New contributions require an active attempt; existing historical scores are
+not automatically backfilled. Neutral events and unreviewed browser telemetry
+remain outside this total. For controlled voice/focus warnings use attempt
+`/signals`, not duplicate standalone telemetry.
 
 All endpoints below require the institution admin key and the platform's
 existing reviewer authorization. Candidate tokens cannot retrieve full model

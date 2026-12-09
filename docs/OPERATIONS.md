@@ -331,6 +331,14 @@ See the [AWS guide](../deploy/aws/README.md) for engineering staging deployments
 
 ## Repeatable checks
 
+Schema `0012_reviewed_policy_points` adds the reviewed portion of the attempt
+total and a nullable per-event contribution ledger. Apply migrations before
+starting the updated service; readiness checks the schema revision. No existing
+event scores are backfilled and no historical exam is automatically submitted.
+New human scoring actions on active attempts now share the issued total-point
+limit with policy warnings. Corrections remain possible after closure without
+reopening an exam. Academic marks and saved answers are unchanged.
+
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe scripts/check_readiness.py --output ../reports/backend/production-readiness.json

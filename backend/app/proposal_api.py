@@ -12,6 +12,7 @@ from app.evidence_storage import decrypt, encrypt, safe_path
 from app.session_api import _audit, _enqueue, _finish, _get_effective_scoring_config, _get_session_or_404, _require_active_session, _apply_termination_if_needed
 from app.visual_proposals import accept_proposal, response_for
 from app.vlm_models import ProposalReviewRequest, VisualProposalResponse
+from app.attempt_api import sync_reviewed_event_points
 
 router = APIRouter(tags=["Visual Offense Verification"])
 
@@ -62,14 +63,16 @@ def review_proposal(session_id: int, proposal_id: str, payload: ProposalReviewRe
     now = datetime.utcnow()
     if payload.decision == "accept":
         _require_active_session(session)
-        accept_proposal(db, session, row, _get_effective_scoring_config(db, session), now, "Human-reviewed signal")
+        event = accept_proposal(db, session, row, _get_effective_scoring_config(db, session), now, "Human-reviewed signal")
         row.status = "human_accepted"
+        sync_reviewed_event_points(db, session, event, event.points, now)
     else:
         if row.accepted_event_id:
             event = db.get(ProctorEvent, row.accepted_event_id)
             if event:
                 session.suspicious_score -= event.points
                 event.points = 0
+                sync_reviewed_event_points(db, session, event, 0, now)
         row.status = "human_rejected"
     row.completed_at = now
     row.reason_encrypted = encrypt(payload.reason.strip().encode()).decode()

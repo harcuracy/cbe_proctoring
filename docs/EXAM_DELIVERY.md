@@ -120,13 +120,30 @@ scored by these rules. Camera-rule events come from server analysis of uploaded
 frames; clients cannot submit `head_turn` or `gaze_away` signals. Uploaded camera
 images still do not attest to a physical camera or identity.
 
-Each enabled warning adds the administrator's points (0–1,000). The separate
-`violation_score` never changes academic marks or `suspicious_score`. The total
+Each enabled warning adds the administrator's points (0–1,000). Human-accepted
+detector proposals, reviewed manual incidents and eligible administrator event
+point edits also contribute to the attempt's `violation_score` while active.
+This combined proctoring total never changes academic marks or saved answers.
+`reviewed_violation_score` identifies the reviewed-event portion of that total;
+the session's `suspicious_score` remains a review-risk total, not an exam grade.
+Pending detections, VLM-only support, neutral observations and unreviewed browser
+telemetry do not contribute to the attempt total. Controlled browser warnings
+use the attempt's `/signals` endpoint; do not send duplicate browser reports.
+The total
 limit (1–10,000) can be disabled, or configured to **stop and lock** the attempt
 (`policy_stopped`) or **submit saved answers for review** (`submitted`). Both
 actions use `ended_reason=violation_score_limit` and require human review. They
 do not mark the learner as failed. Camera/focus/voice counts, total points and
 the current warning are visible to the candidate and administrator.
+
+Each reviewed event records its included `exam_policy_points` (`null` means not
+included). Repeated proposal acceptance does not add points twice. Rejections
+and point corrections apply only the difference, including after closure;
+they never reopen an attempt or change its saved answers. New contributions
+are ignored before starting or after closure. Existing event points are not
+backfilled during migration. Deadline and monitoring-loss closure take
+precedence over a late review. A VLM-only proposal must be explicitly accepted
+through the human proposal-review endpoint before contributing.
 
 The candidate sees policy and point values before starting. Warnings are shown
 visually; the candidate UI does not play speech back into its own voice detector.

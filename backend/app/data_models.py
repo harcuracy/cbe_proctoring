@@ -170,6 +170,7 @@ class CourseExamAttempt(Base):
     head_turn_warnings = Column(Integer, nullable=False, default=0)
     gaze_away_warnings = Column(Integer, nullable=False, default=0)
     violation_score = Column(Integer, nullable=False, default=0)
+    reviewed_violation_score = Column(Integer, nullable=False, default=0)
     visual_state_json = Column(Text, nullable=False, default="{}")
     last_voice_at = Column(DateTime, nullable=True)
     focus_away = Column(Boolean, nullable=False, default=False)
@@ -237,6 +238,8 @@ class ProctorEvent(Base):
     event_type = Column(String(64), nullable=False)
     description = Column(String(255), nullable=False)
     points = Column(Integer, nullable=False)
+    # None means this event has not contributed to a controlled exam's total.
+    exam_policy_points = Column(Integer, nullable=True)
     snapshot_path = Column(String(512), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

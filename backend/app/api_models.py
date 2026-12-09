@@ -196,6 +196,7 @@ class EventResponse(UTCModel):
     description: str
     points: int
     category: Literal["observation", "review_signal"] = "review_signal"
+    exam_policy_points: int | None = Field(default=None, description="Human-reviewed points included in the controlled attempt total; null means not included.")
     snapshot_url: str | None = None
     created_at: datetime
 
@@ -232,6 +233,7 @@ class SessionStatusResponse(UTCModel):
     head_turn_warning_count: int = 0
     gaze_away_warning_count: int = 0
     exam_violation_score: int = 0
+    exam_reviewed_violation_score: int = 0
     exam_policy_warning: str | None = None
     phone_detected: bool
     face_enrolled: bool
@@ -287,6 +289,7 @@ class FrameAnalysisResponse(UTCModel):
     head_turn_warning_count: int = 0
     gaze_away_warning_count: int = 0
     exam_violation_score: int = 0
+    exam_reviewed_violation_score: int = 0
     exam_policy_warning: str | None = None
     state_version: int
     candidate_name: str | None = None

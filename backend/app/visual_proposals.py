@@ -76,6 +76,8 @@ def accept_proposal(db, session, proposal, policy, now, source):
     """Use institution-owned points exactly once; never points supplied by a model."""
     if proposal.event_type not in POINT_KEYS:
         raise HTTPException(409, "This visual detection has been removed; its historical record can only be rejected")
+    if not policy_allows_signal(proposal.event_type, policy):
+        raise HTTPException(409, "Current rules permit this observation; no points may be applied")
     if proposal.event_type == "glasses_detected" and (policy.get("allow_glasses", True) or not policy.get("glasses_monitoring_enabled", True)):
         raise HTTPException(409, "Current rules permit glasses or disable glasses monitoring; no points may be applied")
     points = max(0, min(proposal.proposed_points, int(policy.get(POINT_KEYS.get(proposal.event_type, ""), 0))))

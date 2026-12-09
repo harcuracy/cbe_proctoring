@@ -48,6 +48,7 @@ function lockAnswers() {
 }
 function apply(data, replace = false) {
   const previousWarnings = attempt ? warningCount(attempt) : 0;
+  const previousPoints = attempt?.violation_score ?? 0;
   attempt = data;
   remainingAtSync = data.deadline ? Math.max(0, Date.parse(data.deadline) - Date.parse(data.server_time)) : 0;
   syncAt = performance.now();
@@ -55,7 +56,7 @@ function apply(data, replace = false) {
   $('focus-warning-count').textContent = data.policy.focus_monitoring ? `Leaving exam view: ${data.focus_warnings}${data.policy.end_on_focus_limit ? ' / ' + data.policy.focus_warning_limit : ''}` : 'Focus warnings: disabled';
   $('camera-warning-count').textContent = `Head turns: ${data.policy.head_turn_monitoring ? data.head_turn_warnings ?? 0 : 'disabled'} · Gaze away: ${data.policy.gaze_away_monitoring ? data.gaze_away_warnings ?? 0 : 'disabled'}`;
   $('policy-point-count').textContent = `Policy points: ${data.violation_score ?? 0}${data.policy.score_limit_enabled ? ' / ' + data.policy.violation_score_limit : ' (no point limit)'}`;
-  if (joined && warningCount(data) > previousWarnings && data.latest_policy_warning) {
+  if (joined && (warningCount(data) > previousWarnings || data.violation_score !== previousPoints) && data.latest_policy_warning) {
     notice(data.latest_policy_warning, true);
   }
   if (replace) { localAnswers = {...data.answers}; dirty = false; }
