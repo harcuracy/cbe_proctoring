@@ -10,6 +10,8 @@ COPY alembic ./alembic
 COPY alembic.ini ./
 COPY scripts ./scripts
 COPY yolo26n.pt ./
+COPY glasses-shufflenet-v1.pth ./
+COPY licenses ./licenses
 COPY models.sha256 ./
 RUN sha256sum --check models.sha256
 USER proctor

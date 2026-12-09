@@ -103,14 +103,17 @@
         <div id="session-summary" class="session-summary">Create a session or load an existing ID.</div>
         <div class="button-row"><button id="refresh-session" class="quiet">Refresh status</button><button id="end-session" class="danger-quiet">End session</button></div>
       </section><section id="reminder-settings" class="panel" aria-labelledby="reminder-title">
-        <h2 id="reminder-title">Movement reminder rules</h2>
-        <p class="hint">Administrator settings. These reminders never add points.</p>
+        <h2 id="reminder-title">Camera rules</h2>
+        <p class="hint">Movement reminders never add points. Glasses are allowed by default.</p>
         <label>Apply to<select id="reminder-scope"><option value="session">Selected session</option><option value="organization">Organization defaults</option></select></label>
         <form id="reminder-form">
           <label>Movement reminder<select id="reminder-enabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
           <label>Alternating observations<input id="reminder-observations" type="number" min="4" max="10" step="1" value="4" required></label>
           <label>Time window (seconds)<input id="reminder-window" type="number" min="20" max="120" step="1" value="20" required></label>
           <label>Cooldown (seconds)<input id="reminder-cooldown" type="number" min="15" max="600" step="1" value="60" required></label>
+          <label>Glasses detection<select id="glasses-monitoring"><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
+          <label>Glasses rule<select id="allow-glasses"><option value="true">Permitted</option><option value="false">Require human review</option></select></label>
+          <label>Glasses review points<input id="glasses-points" type="number" min="0" max="1000" step="1" value="5" required></label>
           <div class="button-row"><button id="load-reminder-settings" class="quiet" type="button">Load rules</button><button class="secondary" type="submit">Save rules</button></div>
         </form>
         <p id="reminder-save-status" class="hint" role="status">Load the current rules before editing.</p>

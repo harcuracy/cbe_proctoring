@@ -89,7 +89,7 @@ jobs:
       - name: Check model loading and CPU runtime
         run: |
           docker run --rm --entrypoint python "ai-proctor:${GITHUB_SHA}" -c \
-            "import torch; from app.object_detection import _get_model; assert torch.version.cuda is None; assert _get_model() is not None"
+            "import torch; from app.object_detection import _get_model; from app.glasses_detection import _get_model as glasses_model; assert torch.version.cuda is None; assert _get_model() is not None; assert glasses_model() is not None"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

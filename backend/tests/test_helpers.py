@@ -11,6 +11,7 @@ from cryptography.fernet import Fernet
 
 # Automated tests never upload images to a real model, even if local .env enables it.
 os.environ["VLM_ENABLED"] = "false"
+os.environ["ENABLE_GLASSES_DETECTION"] = "false"
 os.environ["EXAM_GENERATION_ENABLED"] = "false"
 os.environ["DEMO_EXAMS_ENABLED"] = "false"
 os.environ["COURSE_KNOWLEDGE_ENABLED"] = "false"

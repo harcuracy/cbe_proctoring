@@ -12,6 +12,7 @@ POINT_KEYS = {
     "multiple_faces": "multiple_faces_points",
     "no_face": "no_face_points", "camera_obstructed": "camera_obstructed_points",
     "identity_mismatch": "identity_mismatch_points",
+    "glasses_detected": "glasses_detected_points",
 }
 EXPECTED_FACTS = {
     "phone_detected": "phone", "book_detected": "book",
@@ -75,6 +76,8 @@ def accept_proposal(db, session, proposal, policy, now, source):
     """Use institution-owned points exactly once; never points supplied by a model."""
     if proposal.event_type not in POINT_KEYS:
         raise HTTPException(409, "This visual detection has been removed; its historical record can only be rejected")
+    if proposal.event_type == "glasses_detected" and (policy.get("allow_glasses", True) or not policy.get("glasses_monitoring_enabled", True)):
+        raise HTTPException(409, "Current rules permit glasses or disable glasses monitoring; no points may be applied")
     points = max(0, min(proposal.proposed_points, int(policy.get(POINT_KEYS.get(proposal.event_type, ""), 0))))
     event = db.get(ProctorEvent, proposal.accepted_event_id) if proposal.accepted_event_id else None
     if event is None:

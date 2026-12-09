@@ -413,6 +413,14 @@ def analyze_session_frame(
             mouth_status = "Mouth Movement Observed"
             observe("mouth_movement", "Mouth movement observed; speech and interaction partner are unconfirmed")
 
+    from app.glasses_detection import detect_glasses, result as glasses_result
+    glasses = (detect_glasses(frame, student_face_bbox) if scoring["glasses_monitoring_enabled"] else glasses_result("disabled"))
+    if glasses["glasses_detected"]:
+        if scoring["allow_glasses"]:
+            observe("glasses", "Glasses detected; permitted by exam rules")
+        else:
+            review_signal("glasses_detected", "Glasses Detected; Human Review of Exam Rules Required", "glasses_detected_points")
+
     phone_detected = book_detected = False
     if os.getenv("ENABLE_PHONE_DETECTION", "true").lower() == "true":
         from app.object_detection import detect_prohibited_objects
@@ -444,6 +452,7 @@ def analyze_session_frame(
         "phone_detected": phone_detected,
         "camera_obstructed": camera_obstructed,
         "book_detected": book_detected,
+        **glasses,
         "yaw_deg": yaw_deg,
         "pitch_deg": pitch_deg,
         "roll_deg": roll_deg,

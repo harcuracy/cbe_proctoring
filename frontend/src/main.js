@@ -295,6 +295,7 @@ function renderMetricsAndObservations(source) {
     ['Identity similarity', s.identity_similarity !== undefined && s.identity_similarity !== null ? Number(s.identity_similarity).toFixed(3) : '—'],
     ['Last frame', s.last_frame_at ? new Date(s.last_frame_at).toLocaleTimeString() : 'Never'],
     ['Current observations', (s.observations || []).map(item => item.description).join(' · ') || 'None'],
+    ['Glasses', s.glasses_detection_status ? s.glasses_detection_status.replaceAll('_', ' ') : 'Not assessed'],
     ['VLM review', s.vlm_status || 'No frame result yet'],
     ['Visual proposals in this frame', (s.visual_proposals || []).map(item => `${item.event_type}: ${item.status}`).join(' · ') || 'None'],
   ];
@@ -502,6 +503,9 @@ function reminderSettingsPath() {
 }
 
 function showReminderSettings(config) {
+  $('glasses-monitoring').value = String(Boolean(config.glasses_monitoring_enabled));
+  $('allow-glasses').value = String(Boolean(config.allow_glasses));
+  $('glasses-points').value = String(config.glasses_detected_points);
   $('reminder-enabled').value = String(Boolean(config.movement_reminder_enabled));
   $('reminder-observations').value = String(config.movement_reminder_observations);
   $('reminder-window').value = String(config.movement_reminder_window_seconds);
@@ -884,11 +888,14 @@ function init() {
         movement_reminder_observations: Number($('reminder-observations').value),
         movement_reminder_window_seconds: Number($('reminder-window').value),
         movement_reminder_cooldown_seconds: Number($('reminder-cooldown').value),
+        glasses_monitoring_enabled: $('glasses-monitoring').value === 'true',
+        allow_glasses: $('allow-glasses').value === 'true',
+        glasses_detected_points: Number($('glasses-points').value),
       };
       const {data} = await apiRequest(path, {method: 'PUT', body});
       showReminderSettings(data);
       $('reminder-save-status').textContent = `Saved rules to ${path}. Session overrides take precedence over organization defaults.`;
-      setNotice('Movement reminder rules saved.');
+      setNotice('Camera rules saved.');
     } catch (err) { setNotice(`Could not save reminder rules: ${err.message}`, true); }
   });
   if (!warningSpeaker.supported) {

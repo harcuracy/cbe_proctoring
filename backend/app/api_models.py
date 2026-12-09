@@ -27,6 +27,7 @@ DEFAULT_SCORING_CONFIG: dict[str, int] = {
     "phone_detected_points": 10,
     "camera_obstructed_points": 10,
     "book_detected_points": 8,
+    "glasses_detected_points": 5,
     "heartbeat_gap_points": 0,
     "tab_switch_points": 5,
     "window_minimized_points": 5,
@@ -42,6 +43,8 @@ DEFAULT_SCORING_CONFIG: dict[str, int] = {
     "allow_scratch_paper": 1,
     "shared_exam_room": 1,
     "allow_books": 0,
+    "allow_glasses": 1,
+    "glasses_monitoring_enabled": 1,
     "scratch_paper_grace_seconds": 12,
     "movement_reminder_enabled": 1,
     "movement_reminder_observations": 4,
@@ -81,6 +84,7 @@ class ScoringConfigSchema(UTCModel):
     phone_detected_points: int = Field(default=10, ge=0, le=1000)
     camera_obstructed_points: int = Field(default=10, ge=0, le=1000)
     book_detected_points: int = Field(default=8, ge=0, le=1000)
+    glasses_detected_points: int = Field(default=5, ge=0, le=1000)
     heartbeat_gap_points: int = Field(default=0, ge=0, le=1000, deprecated=True, description="Compatibility field; camera interruptions are always recorded with zero points.")
     tab_switch_points: int = Field(default=5, ge=0, le=1000)
     window_minimized_points: int = Field(default=5, ge=0, le=1000)
@@ -96,6 +100,8 @@ class ScoringConfigSchema(UTCModel):
     allow_scratch_paper: bool = Field(default=True, description="Writing is permitted for the entire exam; head movement is never scored.")
     shared_exam_room: bool = Field(default=True, description="Other people are expected; their presence alone does not add points.")
     allow_books: bool = Field(default=False)
+    allow_glasses: bool = Field(default=True, description="Glasses are permitted by default; detections remain neutral observations.")
+    glasses_monitoring_enabled: bool = Field(default=True)
     movement_reminder_enabled: bool = Field(default=True, description="Enable neutral repeated left/right movement reminders; never adds points.")
     movement_reminder_observations: int = Field(default=4, ge=4, le=10, description="Alternating side-facing observations required, including the first observation.")
     movement_reminder_window_seconds: int = Field(default=20, ge=20, le=120)
@@ -120,6 +126,7 @@ class ScoringConfigUpdate(UTCModel):
     phone_detected_points: int | None = Field(default=None, ge=0, le=1000)
     camera_obstructed_points: int | None = Field(default=None, ge=0, le=1000)
     book_detected_points: int | None = Field(default=None, ge=0, le=1000)
+    glasses_detected_points: int | None = Field(default=None, ge=0, le=1000)
     heartbeat_gap_points: int | None = Field(default=None, ge=0, le=1000, deprecated=True, description="Ignored compatibility field; camera interruptions never add points.")
     tab_switch_points: int | None = Field(default=None, ge=0, le=1000)
     window_minimized_points: int | None = Field(default=None, ge=0, le=1000)
@@ -135,6 +142,8 @@ class ScoringConfigUpdate(UTCModel):
     allow_scratch_paper: bool | None = Field(default=None)
     shared_exam_room: bool | None = Field(default=None)
     allow_books: bool | None = Field(default=None)
+    allow_glasses: bool | None = Field(default=None)
+    glasses_monitoring_enabled: bool | None = Field(default=None)
     movement_reminder_enabled: bool | None = Field(default=None)
     movement_reminder_observations: int | None = Field(default=None, ge=4, le=10)
     movement_reminder_window_seconds: int | None = Field(default=None, ge=20, le=120)
@@ -304,6 +313,9 @@ class FrameAnalysisResponse(UTCModel):
     phone_detected: bool
     camera_obstructed: bool = False
     book_detected: bool = False
+    glasses_detected: bool | None = None
+    glasses_score: float | None = Field(default=None, ge=0, le=1, description="Uncalibrated positive-class model score, not proof of smart glasses or misconduct.")
+    glasses_detection_status: Literal["disabled", "no_face", "insufficient_face", "unavailable", "uncertain", "detected", "not_detected"] = "disabled"
     face_enrolled: bool
     identity_verified: bool
     identity_similarity: float | None = None

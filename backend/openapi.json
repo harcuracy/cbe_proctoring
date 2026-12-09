@@ -5691,6 +5691,45 @@
             "title": "Book Detected",
             "default": false
           },
+          "glasses_detected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glasses Detected"
+          },
+          "glasses_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glasses Score",
+            "description": "Uncalibrated positive-class model score, not proof of smart glasses or misconduct."
+          },
+          "glasses_detection_status": {
+            "type": "string",
+            "enum": [
+              "disabled",
+              "no_face",
+              "insufficient_face",
+              "unavailable",
+              "uncertain",
+              "detected",
+              "not_detected"
+            ],
+            "title": "Glasses Detection Status",
+            "default": "disabled"
+          },
           "face_enrolled": {
             "type": "boolean",
             "title": "Face Enrolled"
@@ -6414,6 +6453,13 @@
             "title": "Book Detected Points",
             "default": 8
           },
+          "glasses_detected_points": {
+            "type": "integer",
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "Glasses Detected Points",
+            "default": 5
+          },
           "heartbeat_gap_points": {
             "type": "integer",
             "maximum": 1000,
@@ -6516,6 +6562,17 @@
             "type": "boolean",
             "title": "Allow Books",
             "default": false
+          },
+          "allow_glasses": {
+            "type": "boolean",
+            "title": "Allow Glasses",
+            "description": "Glasses are permitted by default; detections remain neutral observations.",
+            "default": true
+          },
+          "glasses_monitoring_enabled": {
+            "type": "boolean",
+            "title": "Glasses Monitoring Enabled",
+            "default": true
           },
           "movement_reminder_enabled": {
             "type": "boolean",
@@ -6730,6 +6787,19 @@
             ],
             "title": "Book Detected Points"
           },
+          "glasses_detected_points": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glasses Detected Points"
+          },
           "heartbeat_gap_points": {
             "anyOf": [
               {
@@ -6920,6 +6990,28 @@
               }
             ],
             "title": "Allow Books"
+          },
+          "allow_glasses": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Glasses"
+          },
+          "glasses_monitoring_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glasses Monitoring Enabled"
           },
           "movement_reminder_enabled": {
             "anyOf": [

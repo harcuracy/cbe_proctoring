@@ -140,6 +140,9 @@ and access controls; account for this in storage capacity estimates.
 | `INFERENCE_CONCURRENCY` | Per-process admitted inference requests, default 2; model calls are locked |
 | `RETENTION_DAYS`, `AUDIT_RETENTION_DAYS` | Default 30 and 90; institution must approve appropriate policies |
 | `ENABLE_PHONE_DETECTION` | Enables YOLO phone/book heuristics; default true |
+| `ENABLE_GLASSES_DETECTION` | Local CPU glasses classifier; default true; no hosted API calls |
+| `GLASSES_MODEL`, `GLASSES_SHA256` | Bundled local ShuffleNet weights and pinned checksum; no runtime download |
+| `GLASSES_SCORE_THRESHOLD`, `GLASSES_MIN_FACE_PIXELS` | Defaults 0.8 and 64; uncertain/small faces stay unassessed |
 | `YOLO_MODEL`, `YOLO_SHA256` | Approved local weight file and verified SHA-256; no runtime download |
 | `MODEL_LICENSE_APPROVED` | Must be true for production YOLO use after licensing review |
 | `AUTO_TERMINATE` | Must remain false; human review makes adverse exam decisions |

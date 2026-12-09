@@ -360,9 +360,9 @@ zero-point observation data and never becomes an automatic offense proposal.
 
 Phone and book detection use the local YOLO model. Face presence, additional
 faces, head/gaze estimates and image-quality checks also run locally. The current
-COCO model has no glasses class; glasses detection is not implemented and needs
-suitable trained weights and evaluation. No VLM is used as a glasses-detector
-substitute. Ordinary glasses alone do not establish a policy violation.
+COCO model has no glasses class, so glasses use a separate local ShuffleNet
+classifier on the selected foreground face. It makes no VLM calls. Ordinary
+glasses alone do not establish a policy violation; see the glasses contract below.
 
 Supported optional AI visual checks are phone, book,
 additional faces in an individual room, no visible face, and a dark/obstructed
@@ -507,6 +507,44 @@ buffer is distinct from retained triggering evidence. Ending a session before
 verification completes leaves unaccepted proposals unscored/unavailable;
 the platform backend must account for pending verification before finalizing
 its own exam workflow. See OPERATIONS.md to configure OpenAI, Gemini or RunPod.
+
+### Local glasses detection
+
+`POST /sessions/{id}/analyze-frame` also returns:
+
+- `glasses_detected`: `true`, `false`, or `null` when not assessed/uncertain.
+- `glasses_score`: nullable, uncalibrated positive-class score in [0, 1].
+- `glasses_detection_status`: `detected`, `not_detected`, `uncertain`,
+  `no_face`, `insufficient_face`, `disabled`, or `unavailable`.
+
+The bundled model classifies visible eyewear on a face crop, including transparent
+and dark glasses. It cannot identify smart glasses, electronics, intent, or use.
+Only the selected foreground face is classified, not background people's eyewear.
+A face crop must be at least 64 pixels in both dimensions after clipping. The
+positive threshold defaults to 0.8; scores between 0.2 and 0.8 remain unknown.
+A missing face, small crop, or inference failure never becomes a positive result.
+These thresholds are initial operating settings, not calibrated probabilities or
+proof of accuracy on your camera population.
+
+Administrators use the existing organization defaults or per-session
+`PUT /sessions[/<id>]/scoring-config` endpoints:
+
+```json
+{"glasses_monitoring_enabled": true, "allow_glasses": true, "glasses_detected_points": 5}
+```
+
+Detection is enabled and glasses are permitted by default. Permitted detections
+are `observation_glasses` events with zero points. Disabling monitoring skips
+inference. If `allow_glasses=false`, a positive hit saves a `glasses_detected`
+proposal with `human_required` status. It never starts an AI review or adds points
+on its own. An authorized human can accept/reject the original evidence through
+the existing visual-proposal review API. Acceptance uses institution-owned points
+and requires monitoring to remain enabled and glasses to remain restricted.
+Existing accepted scores are not retroactively recalculated when rules change.
+The UI exposes these controls under **Live proctoring ? Camera rules**; choose
+organization defaults to avoid configuring each session.
+
+The artifact and model provenance are recorded in [GLASSES_DETECTION.md](GLASSES_DETECTION.md).
 
 ### Context-aware observations (v3.1)
 
