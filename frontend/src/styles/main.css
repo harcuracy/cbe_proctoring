@@ -472,6 +472,33 @@ dialog::backdrop { background: #10274766; backdrop-filter: blur(4px); }
 #connection-dialog .connection h2 { font-size: 27px; margin-bottom: 12px; }
 #connection-dialog .connection .hint { margin-bottom: 18px; }
 #connection-dialog { width: min(470px, calc(100vw - 32px)); }
+.api-keys-panel { padding: 24px; }
+.api-keys-panel .section-heading { display: flex; justify-content: space-between; align-items: start; gap: 20px; flex-wrap: wrap; }
+.api-keys-table-wrap { overflow-x: auto; margin-top: 20px; }
+.api-keys-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.api-keys-table th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.api-keys-table th, .api-keys-table td { padding: 15px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.api-keys-table th:first-child, .api-keys-table td:first-child { padding-left: 0; }
+.api-keys-table td:first-child { min-width: 180px; max-width: 280px; overflow-wrap: anywhere; }
+.api-keys-table small { display: block; color: var(--muted); margin-top: 4px; }
+.api-keys-table summary { cursor: pointer; }
+.api-keys-table ul { padding-left: 18px; margin: 8px 0 0; }
+.api-key-state { display: inline-block; border-radius: 4px; padding: 2px 7px; background: #eef2f6; color: #526174; text-transform: capitalize; }
+.api-key-state.active { color: #226445; background: #eaf6ef; }
+.api-key-state.retiring { color: #855e25; background: #fff5df; }
+.api-keys-pagination, .api-key-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+.api-key-dialog-actions { justify-content: flex-end; }
+.api-keys-empty { padding: 35px 0; text-align: center; color: var(--muted); }
+.api-key-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.api-key-dialog h2 { margin: 0 0 20px; font-size: 21px; }
+.api-key-dialog label { margin-top: 15px; }
+.api-key-dialog [role=status]:empty { display: none; }
+.api-key-permission-details { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; }
+.api-key-permission-details summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.api-key-permissions { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 16px; }
+.api-key-permissions label { display: flex; flex-direction: row; align-items: start; gap: 8px; font-weight: 400; font-size: 12px; overflow-wrap: anywhere; }
+.api-key-permissions input { width: 16px; height: 16px; margin: 1px 0 0; flex-shrink: 0; }
+#api-key-secret { font-family: ui-monospace, monospace; overflow-wrap: anywhere; resize: none; }
 @media (max-width: 1050px) { .coursework-layout { grid-template-columns: 1fr; } }
 @media (max-width: 600px) {
   .saved-exam-row { align-items: start; flex-direction: column; gap: 12px; }

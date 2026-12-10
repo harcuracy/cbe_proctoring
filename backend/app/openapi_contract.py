@@ -45,22 +45,7 @@ ERRORS = {
     "502": ("Provider output or upstream operation failed validation; no successful generation is implied.", "AI output did not pass exam validation"),
     "503": ("Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.", "A required dependency is unavailable"),
 }
-DESCRIPTION = """Headless exam generation, controlled attempts and reviewed proctoring.
-
-**Authentication:** the operator provisions an organization bootstrap AdminApiKey; authorized key managers create separate integration keys through POST /api-keys, with named permissions, optional expiry, rotation and revocation. Managed keys require the operation's x-required-permission or '*'; operator environment keys remain unrestricted. There is no platform-user login or public API-key issuance. Your server authenticates users and authorizes candidate assignments. It calls **POST /exam-attempts**, saves the returned IDs and securely delivers the CandidateSessionToken only to the assigned learner. Select one appropriate credential per request in Authorize; do not send all credentials together.
-
-**Candidate flow:** create an attempt from a saved exam; perform camera/optional QR preflight; start; maintain heartbeats and fresh frame challenges/uploads; autosave answers; submit or handle server closure. Primary images may go directly from the browser with the candidate token. Different frontend origins require operator CORS configuration and an appropriate frontend connect-src policy. The admin key must never reach the candidate browser.
-
-**Private answers:** generation/saved-assignment responses are server/admin data and include marking guides. Learner pages use candidate attempt responses, which exclude answer keys. Never forward a complete private generation response to a learner.
-
-**Learning results:** sync course/module/lesson metadata before generating knowledge-based exams. GET /exam-attempts/{attempt_id}/performance returns weighted academic marks and module/lesson recommendations after closure. Objective and fill-in-gap marks are automatic; answered theory/coding questions await platform-reviewed grades through PUT /exam-attempts/{attempt_id}/grades. These are private platform-server routes: authenticate the learner and check assignment ownership before forwarding the safe report. Proctoring points do not reduce academic marks. Legacy exams without frozen module mappings remain unmapped.
-
-**Updates:** no outbound webhooks. Poll generation-job status with backoff; session WebSockets provide monitoring updates, with HTTP state authoritative. Scheduled synchronization does not replace the live candidate heartbeat/frame loops. Performance reports are computed from saved answers and reviewed marks when requested; poll only while grading remains pending.
-
-**Data handling:** privacy_notice_version and lawful_basis_reference identify your actual approved documents; the API does not establish consent or legal approval. Camera-derived signals can produce proctoring points and configured attempt closure; academic marks are unchanged. Do not promise that camera data is never scored. Retention, optional identity enrollment, under-18 handling, employer access and optional hosted-AI disclosure require an agreed product/operating policy before live use.
-
-Limits below are implementation defaults, not a capacity guarantee or a declaration of this deployment's configured quota. Normal application errors use a detail string; 422 validation errors can use a detail array. Infrastructure/proxy errors may instead be HTML/text.
-"""
+DESCRIPTION = "Exam generation, candidate attempts, proctoring and learning results."
 
 
 def rate_limits(method, path):
@@ -94,7 +79,7 @@ def build_openapi(app):
     schema["components"]["securitySchemes"] = deepcopy(SCHEMES)
     schema["components"]["schemas"]["ApiError"] = {"type": "object", "required": ["detail"],
         "properties": {"detail": {"type": "string", "description": "Human-readable reason; use HTTP status and returned state for control flow."}}}
-    schema["externalDocs"] = {"description": "Frontend integration handoff (also included in the offline handoff ZIP)",
+    schema["externalDocs"] = {"description": "Integration guide",
         "url": "https://github.com/harcuracy/cbe_proctoring/blob/main/docs/api/FRONTEND_HANDOFF.md"}
     for path, methods in schema["paths"].items():
         for method, operation in methods.items():

@@ -1,6 +1,7 @@
 import {analyzeFrame, authHeaders, createWarningSpeaker, decryptExamDraft, encryptExamDraft, mergeSession, sessionPath} from './lib/api-client.mjs';
 import {waitForGenerationJob} from './lib/generation-jobs.mjs';
 import {createDetectionEditor} from './lib/detection-rules.mjs';
+import {createKeyManager} from './lib/api-key-manager.mjs';
 
 const $ = (id) => document.getElementById(id);
 const warningSpeaker = createWarningSpeaker();
@@ -37,6 +38,12 @@ const state = {
   issuePolicy: null,
   policyRequestId: 0,
 };
+
+const keyManager = createKeyManager({
+  request: apiRequest,
+  isAdmin: () => state.authenticated && $('auth-mode').value === 'admin',
+  onCredentialRetired: signOut,
+});
 
 // Share one editor between organization defaults and per-exam overrides.
 const defaultPolicyEditor = $('issue-policy-fields').cloneNode(true);
@@ -951,7 +958,7 @@ function init() {
     $('sign-in-status').textContent = 'Verifying access…';
     try {
       if (mode === 'admin') {
-        await apiRequest('/sessions/scoring-config');
+        await apiRequest(location.hash === '#keys' ? '/api-keys/permissions' : '/sessions/scoring-config');
         setNotice('Administrator key verified.');
         markWorkspaceConnected('Administrator');
       } else if (mode === 'candidate') {
@@ -1528,6 +1535,7 @@ function markWorkspaceConnected(role) {
   button.replaceChildren(workspaceIcon('shield'), document.createTextNode(`${role} connected`));
   setNotice(`${role} workspace connected. You’re ready to continue.`);
   if (location.hash === '#rules' && role === 'Administrator') loadDefaultPolicy();
+  if (location.hash === '#keys' && role === 'Administrator') keyManager.load();
 }
 
 function setGenerationFeedback(type, message = '') {
@@ -1573,10 +1581,13 @@ function showWorkspaceView(event) {
     courses: ['Coursework', 'TAUGHT MATERIAL', 'Manage studied lessons and index course PDFs for assessment.'],
     exams: ['Saved exams', 'ASSESSMENT RECORDS', 'Reopen your organization?s saved exams and private marking guides.'],
     rules: ['Exam rules', 'SETTINGS', 'Default monitoring and submission settings.'],
+    keys: ['API keys', 'SETTINGS', 'Manage access for your integrations.'],
   };
   const requested = location.hash.slice(1);
   if (requested === 'main-content') return;
   const selected = Object.hasOwn(views, requested) ? requested : 'studio';
+  if (selected === 'keys') keyManager.load();
+  else keyManager.hide();
   document.querySelectorAll('.app-view').forEach((view) => { view.hidden = view.id !== `view-${selected}`; });
   document.querySelectorAll('[data-view-target]').forEach((link) => {
     const active = link.dataset.viewTarget === selected;
@@ -1731,6 +1742,7 @@ updateAssessmentOverview();
 init();
 
 function clearPrivateWorkspace() {
+  keyManager.clear();
   state.policyRequestId += 1;
   state.policyBusy = false;
   state.defaultPolicy = null;

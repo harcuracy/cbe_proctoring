@@ -135,7 +135,7 @@ def testing_ui_redirect():
 @app.get("/test-ui/{asset:path}", include_in_schema=False)
 def testing_ui(asset: str):
     # Only these public developer assets are served. Never expose .env or evidence.
-    if production() or asset not in {"", "index.html", "demo.html", "src/styles/main.css", "src/styles/demo.css", "src/main.js", "src/demo.js", "src/lib/api-client.mjs", "src/lib/generation-jobs.mjs", "src/lib/detection-rules.mjs"}:
+    if production() or asset not in {"", "index.html", "demo.html", "src/styles/main.css", "src/styles/demo.css", "src/main.js", "src/demo.js", "src/lib/api-client.mjs", "src/lib/api-key-manager.mjs", "src/lib/generation-jobs.mjs", "src/lib/detection-rules.mjs"}:
         raise HTTPException(404, "Not found")
     path = SERVICE_DIR.parent / "frontend" / (asset or "index.html")
     if not path.is_file():

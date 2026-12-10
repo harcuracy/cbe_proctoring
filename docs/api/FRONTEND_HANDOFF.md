@@ -33,6 +33,11 @@ unless a route returns an image, website HTML, or metrics text.
 Live interactive reference: [Swagger API docs](https://dewv42evtpuvi.cloudfront.net/docs).
 Live schema: [OpenAPI JSON](https://dewv42evtpuvi.cloudfront.net/openapi.json).
 
+Operators can create, rotate and revoke integration keys in the supplied
+[API keys page](https://dewv42evtpuvi.cloudfront.net/#keys). It requires an existing
+operator credential or `keys:manage` access; it does not offer public key issuance.
+See [API key management](API_KEYS.md) for permissions and server integration.
+
 ## What to build for the admin UI
 
 The admin UI talks to your platform server. That server authenticates the actual

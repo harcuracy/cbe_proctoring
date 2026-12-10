@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Exam Proctoring Service",
-    "description": "Headless exam generation, controlled attempts and reviewed proctoring.\n\n**Authentication:** the operator provisions an organization bootstrap AdminApiKey; authorized key managers create separate integration keys through POST /api-keys, with named permissions, optional expiry, rotation and revocation. Managed keys require the operation's x-required-permission or '*'; operator environment keys remain unrestricted. There is no platform-user login or public API-key issuance. Your server authenticates users and authorizes candidate assignments. It calls **POST /exam-attempts**, saves the returned IDs and securely delivers the CandidateSessionToken only to the assigned learner. Select one appropriate credential per request in Authorize; do not send all credentials together.\n\n**Candidate flow:** create an attempt from a saved exam; perform camera/optional QR preflight; start; maintain heartbeats and fresh frame challenges/uploads; autosave answers; submit or handle server closure. Primary images may go directly from the browser with the candidate token. Different frontend origins require operator CORS configuration and an appropriate frontend connect-src policy. The admin key must never reach the candidate browser.\n\n**Private answers:** generation/saved-assignment responses are server/admin data and include marking guides. Learner pages use candidate attempt responses, which exclude answer keys. Never forward a complete private generation response to a learner.\n\n**Learning results:** sync course/module/lesson metadata before generating knowledge-based exams. GET /exam-attempts/{attempt_id}/performance returns weighted academic marks and module/lesson recommendations after closure. Objective and fill-in-gap marks are automatic; answered theory/coding questions await platform-reviewed grades through PUT /exam-attempts/{attempt_id}/grades. These are private platform-server routes: authenticate the learner and check assignment ownership before forwarding the safe report. Proctoring points do not reduce academic marks. Legacy exams without frozen module mappings remain unmapped.\n\n**Updates:** no outbound webhooks. Poll generation-job status with backoff; session WebSockets provide monitoring updates, with HTTP state authoritative. Scheduled synchronization does not replace the live candidate heartbeat/frame loops. Performance reports are computed from saved answers and reviewed marks when requested; poll only while grading remains pending.\n\n**Data handling:** privacy_notice_version and lawful_basis_reference identify your actual approved documents; the API does not establish consent or legal approval. Camera-derived signals can produce proctoring points and configured attempt closure; academic marks are unchanged. Do not promise that camera data is never scored. Retention, optional identity enrollment, under-18 handling, employer access and optional hosted-AI disclosure require an agreed product/operating policy before live use.\n\nLimits below are implementation defaults, not a capacity guarantee or a declaration of this deployment's configured quota. Normal application errors use a detail string; 422 validation errors can use a detail array. Infrastructure/proxy errors may instead be HTML/text.\n",
+    "description": "Exam generation, candidate attempts, proctoring and learning results.",
     "version": "3.3.0"
   },
   "paths": {
@@ -24247,6 +24247,47 @@
         ],
         "title": "JobRequest"
       },
+      "KeyCaller": {
+        "properties": {
+          "key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key_id",
+          "permissions",
+          "expires_at"
+        ],
+        "title": "KeyCaller"
+      },
       "KeyCreate": {
         "properties": {
           "name": {
@@ -25099,12 +25140,16 @@
             "type": "string",
             "title": "Unrestricted Permission",
             "default": "*"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/KeyCaller"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "caller"
         ],
         "title": "PermissionList"
       },
@@ -27627,7 +27672,7 @@
     }
   },
   "externalDocs": {
-    "description": "Frontend integration handoff (also included in the offline handoff ZIP)",
+    "description": "Integration guide",
     "url": "https://github.com/harcuracy/cbe_proctoring/blob/main/docs/api/FRONTEND_HANDOFF.md"
   }
 }

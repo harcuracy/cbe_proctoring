@@ -20,9 +20,27 @@ credentials together or attach your API key to unrelated outbound services.
 
 ## Create and hand over a key
 
+Open the [API keys page](https://dewv42evtpuvi.cloudfront.net/#keys) in the supplied
+operator dashboard and sign in with your bootstrap credential, or a managed key
+with `keys:manage`. Select **Create key**, give it a name, choose permissions and
+an expiry, then copy the secret once. The table also offers **Rotate** and
+**Revoke**. A page URL or documentation access alone grants no API access.
+
+The suggested access profiles exclude `keys:manage` and unrestricted `*` access.
+Custom permissions can include key management if the caller is allowed to grant
+it. Keys cannot exceed the creator's permissions or expiry. A rotation of the
+credential currently used in this dashboard asks you to sign in again after
+you close the replacement-secret dialog. Copy it before closing.
+
+This is the existing manual operator console, not a new user account system.
+Its entered credential is held in memory and cleared on sign-out. Integration
+developers should continue keeping their keys on their platform server.
+
 The operator authenticates with the existing `X-API-Key` environment/bootstrap
 credential, or a managed key with `keys:manage` and sufficient permissions.
-Use `GET /api-keys/permissions` to read the permission catalog. Then send:
+Use `GET /api-keys/permissions` to read the permission catalog and `caller`
+metadata (`key_id`, `permissions`, `expires_at`). Operator bootstrap keys have a
+null `key_id` and `*` permissions. No secret is returned by this endpoint. Then send:
 
 `POST /api-keys`
 

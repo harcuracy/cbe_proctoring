@@ -53,6 +53,19 @@ class ManagedApiKeyTests(ServiceCase):
             self.assertTrue(any(row.id in log.details_json for log in logs))
             self.assertNotIn(issued["api_key"], repr([log.details_json for log in logs]))
 
+    def test_permission_catalog_identifies_caller_grants_without_exposing_credentials(self):
+        operator = self.client.get("/api-keys/permissions", headers=self.admin).json()["caller"]
+        self.assertEqual(operator, {"key_id": None, "permissions": ["*"], "expires_at": None})
+        expiry = (datetime.utcnow() + timedelta(days=2)).isoformat() + "Z"
+        issued, auth = self.key(["keys:manage", "results:read"], expires=expiry)
+        response = self.client.get("/api-keys/permissions", headers=auth)
+        self.assertEqual(response.status_code, 200)
+        caller = response.json()["caller"]
+        self.assertEqual(caller["key_id"], issued["key"]["key_id"])
+        self.assertEqual(caller["permissions"], ["keys:manage", "results:read"])
+        self.assertEqual(caller["expires_at"], issued["key"]["expires_at"])
+        self.assertNotIn(issued["api_key"], response.text)
+
     def test_permission_context_sync_async_and_concurrent_requests_are_isolated(self):
         path = self.catalog()
         _, reader = self.key(["curriculum:read"])

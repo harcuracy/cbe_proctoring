@@ -91,9 +91,16 @@ class PermissionDescription(StrictModel):
     operations: list[PermissionOperation]
 
 
+class KeyCaller(UTCModel):
+    key_id: str | None
+    permissions: list[str]
+    expires_at: datetime | None
+
+
 class PermissionList(StrictModel):
     items: list[PermissionDescription]
     unrestricted_permission: str = "*"
+    caller: KeyCaller
 
 
 def metadata(row):
@@ -135,7 +142,8 @@ def target_key(db, principal, key_id, version):
 
 @router.get("/permissions", response_model=PermissionList)
 def permission_catalog(principal=Depends(require_admin)):
-    return PermissionList(items=[PermissionDescription(permission=permission, description=description,
+    return PermissionList(caller=KeyCaller(key_id=principal.key_id, permissions=sorted(principal.permissions),
+        expires_at=principal.expires_at), items=[PermissionDescription(permission=permission, description=description,
         operations=[PermissionOperation(method=method, path=path) for (method, path), required in sorted(ROUTES.items()) if required == permission])
         for permission, description in PERMISSIONS.items()])
 

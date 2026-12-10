@@ -17,6 +17,7 @@
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-7 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m0 10a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1" transform="translate(2 0)"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="5"/><path d="m12 12 9 9m-3-3 3-3m-6 0 3-3"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6Z"/></symbol>
@@ -36,7 +37,8 @@
     <a class="nav-item" href="#courses" data-view-target="courses"><svg class="icon"><use href="#i-book"/></svg>Coursework</a>
     <a class="nav-item" href="#exams" data-view-target="exams"><svg class="icon"><use href="#i-file"/></svg>Saved exams</a>
     <a class="nav-item" href="#rules" data-view-target="rules"><svg class="icon"><use href="#i-shield"/></svg>Exam rules</a>
-  </nav>
+  <a class="nav-item" href="#keys" data-view-target="keys"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg>API keys</a>
+    </nav>
   <div class="sidebar-bottom">
     <button id="sign-out" class="nav-item" type="button"><svg class="icon"><use href="#i-link"/></svg>Sign out</button>
     <div class="sidebar-footer"><span class="environment-dot"></span> ADMINISTRATION</div>
@@ -184,6 +186,17 @@
         </section>
       </form>
     </section>
+    <section id="view-keys" class="app-view" aria-label="API keys" hidden>
+      <section class="panel api-keys-panel" aria-labelledby="api-keys-title">
+        <div class="section-heading"><div><h2 id="api-keys-title">Integration keys</h2><p class="hint">Create a separate key for each service. Keep it on their server.</p></div><div class="button-row"><button id="api-keys-refresh" class="quiet" type="button" disabled>Refresh</button><button id="api-key-new" class="primary" type="button" disabled>Create key</button></div></div>
+        <p id="api-keys-status" class="hint" role="status" aria-live="polite">Sign in with a key-management credential to continue.</p>
+        <div class="api-keys-table-wrap" tabindex="0" role="region" aria-label="Integration keys">
+          <table class="api-keys-table"><thead><tr><th scope="col">Name</th><th scope="col">Permissions</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Expires</th><th scope="col"><span class="policy-sr-only">Actions</span></th></tr></thead><tbody id="api-keys-rows"></tbody></table>
+        </div>
+        <p id="api-keys-empty" class="api-keys-empty" hidden>No integration keys yet.</p>
+        <div class="api-keys-pagination"><span id="api-keys-page" class="hint"></span><div class="button-row"><button id="api-keys-previous" class="quiet" type="button" disabled>Previous</button><button id="api-keys-next" class="quiet" type="button" disabled>Next</button></div></div>
+      </section>
+    </section>
     <footer><span><span class="environment-dot"></span> Floor9 · Examination administration</span><span>Private marking guides · Human review</span></footer>
   </main>
 </div>
@@ -220,6 +233,32 @@
   </form>
   <div id="issued-exam-access" hidden><p class="notice">Give these details only to the assigned candidate through your approved delivery channel.</p><label>Candidate page<input id="issued-candidate-url" readonly></label><label>Attempt ID<input id="issued-attempt-id" readonly></label><label>Access token<input id="issued-session-token" type="password" readonly autocomplete="off"></label><button id="copy-issued-access" class="secondary" type="button">Copy candidate access details</button><p class="hint">The candidate has 15 minutes to complete setup. Each saved exam can be issued once; generate a fresh exam for a retake.</p></div>
   <p id="issue-exam-status" class="hint" role="status"></p>
+</dialog>
+<dialog id="api-key-create-dialog" class="api-key-dialog" aria-labelledby="api-key-create-title">
+  <form id="api-key-create-form">
+    <h2 id="api-key-create-title">Create API key</h2>
+    <label>Name<input id="api-key-name" required maxlength="128" autocomplete="off" placeholder="e.g. Learning platform production"></label>
+    <label>Access<select id="api-key-profile"><option value="platform">Exam platform</option><option value="reporting">Performance reports</option><option value="grader">Academic grading</option><option value="custom">Custom</option></select></label>
+    <label>Expires in<select id="api-key-expiry"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option><option value="custom">Choose a date</option><option value="never">No expiry</option></select></label>
+    <label id="api-key-date-label" hidden>Expiry date<input id="api-key-date" type="date"></label>
+    <details class="api-key-permission-details"><summary id="api-key-permission-summary">Permissions</summary><div id="api-key-permissions" class="api-key-permissions"></div></details>
+    <p id="api-key-create-status" class="hint" role="status" aria-live="polite"></p>
+    <div class="api-key-dialog-actions"><button type="button" class="quiet" data-key-close="api-key-create-dialog">Cancel</button><button id="api-key-create-submit" class="primary" type="submit">Create key</button></div>
+  </form>
+</dialog>
+<dialog id="api-key-action-dialog" class="api-key-dialog" aria-labelledby="api-key-action-title">
+  <form id="api-key-action-form">
+    <h2 id="api-key-action-title"></h2><p id="api-key-action-description" class="hint"></p>
+    <label id="api-key-overlap-label">Keep the old key working for<select id="api-key-overlap"><option value="300">5 minutes</option><option value="3600">1 hour</option><option value="86400">24 hours</option><option value="0">Stop immediately</option></select></label>
+    <p id="api-key-action-status" class="hint" role="status" aria-live="polite"></p>
+    <div class="api-key-dialog-actions"><button type="button" class="quiet" data-key-close="api-key-action-dialog">Cancel</button><button id="api-key-action-submit" class="primary" type="submit"></button></div>
+  </form>
+</dialog>
+<dialog id="api-key-secret-dialog" class="api-key-dialog" aria-labelledby="api-key-secret-title">
+  <h2 id="api-key-secret-title">Save your API key</h2><p class="hint">Copy this key now. It won?t be shown again.</p>
+  <label>API key<textarea id="api-key-secret" readonly rows="3" autocomplete="off" spellcheck="false"></textarea></label>
+  <p id="api-key-secret-expiry" class="hint"></p><p id="api-key-copy-status" class="hint" role="status" aria-live="polite"></p>
+  <div class="api-key-dialog-actions"><button id="api-key-secret-done" class="quiet" type="button">Done</button><button id="api-key-copy" class="primary" type="button">Copy key</button></div>
 </dialog>
 </body>
 </html>
