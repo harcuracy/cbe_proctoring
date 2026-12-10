@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Exam Proctoring Service",
-    "description": "Headless exam generation, controlled attempts and reviewed proctoring.\n\n**Authentication:** the operator provisions a private organization AdminApiKey to your platform server. There is no platform-user login or public API-key issuance endpoint. Your server authenticates users and authorizes candidate assignments. It calls **POST /exam-attempts**, saves the returned IDs and securely delivers the CandidateSessionToken only to the assigned learner. Select one appropriate credential per request in Authorize; do not send all credentials together.\n\n**Candidate flow:** create an attempt from a saved exam; perform camera/optional QR preflight; start; maintain heartbeats and fresh frame challenges/uploads; autosave answers; submit or handle server closure. Primary images may go directly from the browser with the candidate token. Different frontend origins require operator CORS configuration and an appropriate frontend connect-src policy. The admin key must never reach the candidate browser.\n\n**Private answers:** generation/saved-assignment responses are server/admin data and include marking guides. Learner pages use candidate attempt responses, which exclude answer keys. Never forward a complete private generation response to a learner.\n\n**Updates:** no outbound webhooks. Poll generation-job status with backoff; session WebSockets provide monitoring updates, with HTTP state authoritative. Scheduled synchronization does not replace the live candidate heartbeat/frame loops. Controlled attempts expose saved answers and proctoring state, not automatically calculated academic grades.\n\n**Data handling:** privacy_notice_version and lawful_basis_reference identify your actual approved documents; the API does not establish consent or legal approval. Camera-derived signals can produce proctoring points and configured attempt closure; academic marks are unchanged. Do not promise that camera data is never scored. Retention, optional identity enrollment, under-18 handling, employer access and optional hosted-AI disclosure require an agreed product/operating policy before live use.\n\nLimits below are implementation defaults, not a capacity guarantee or a declaration of this deployment's configured quota. Normal application errors use a detail string; 422 validation errors can use a detail array. Infrastructure/proxy errors may instead be HTML/text.\n",
+    "description": "Headless exam generation, controlled attempts and reviewed proctoring.\n\n**Authentication:** the operator provisions a private organization AdminApiKey to your platform server. There is no platform-user login or public API-key issuance endpoint. Your server authenticates users and authorizes candidate assignments. It calls **POST /exam-attempts**, saves the returned IDs and securely delivers the CandidateSessionToken only to the assigned learner. Select one appropriate credential per request in Authorize; do not send all credentials together.\n\n**Candidate flow:** create an attempt from a saved exam; perform camera/optional QR preflight; start; maintain heartbeats and fresh frame challenges/uploads; autosave answers; submit or handle server closure. Primary images may go directly from the browser with the candidate token. Different frontend origins require operator CORS configuration and an appropriate frontend connect-src policy. The admin key must never reach the candidate browser.\n\n**Private answers:** generation/saved-assignment responses are server/admin data and include marking guides. Learner pages use candidate attempt responses, which exclude answer keys. Never forward a complete private generation response to a learner.\n\n**Learning results:** sync course/module/lesson metadata before generating knowledge-based exams. GET /exam-attempts/{attempt_id}/performance returns weighted academic marks and module/lesson recommendations after closure. Objective and fill-in-gap marks are automatic; answered theory/coding questions await platform-reviewed grades through PUT /exam-attempts/{attempt_id}/grades. These are private platform-server routes: authenticate the learner and check assignment ownership before forwarding the safe report. Proctoring points do not reduce academic marks. Legacy exams without frozen module mappings remain unmapped.\n\n**Updates:** no outbound webhooks. Poll generation-job status with backoff; session WebSockets provide monitoring updates, with HTTP state authoritative. Scheduled synchronization does not replace the live candidate heartbeat/frame loops. Performance reports are computed from saved answers and reviewed marks when requested; poll only while grading remains pending.\n\n**Data handling:** privacy_notice_version and lawful_basis_reference identify your actual approved documents; the API does not establish consent or legal approval. Camera-derived signals can produce proctoring points and configured attempt closure; academic marks are unchanged. Do not promise that camera data is never scored. Retention, optional identity enrollment, under-18 handling, employer access and optional hosted-AI disclosure require an agreed product/operating policy before live use.\n\nLimits below are implementation defaults, not a capacity guarantee or a declaration of this deployment's configured quota. Normal application errors use a detail string; 422 validation errors can use a detail array. Infrastructure/proxy errors may instead be HTML/text.\n",
     "version": "3.3.0"
   },
   "paths": {
@@ -18056,6 +18056,1102 @@
         "description": "Access: CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
+    "/knowledge/courses/{course_id}/curriculum": {
+      "get": {
+        "tags": [
+          "Learning Performance"
+        ],
+        "summary": "Get Curriculum",
+        "operationId": "get_curriculum_knowledge_courses__course_id__curriculum_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurriculumState"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or rule value. detail is either a validation-error array or a human-readable string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "candidate_name"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  },
+                  "rule": {
+                    "value": {
+                      "detail": "Request does not satisfy the exam rules"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Authentication required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Administrator access required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource absent, outside the organization/session scope, deleted, or development route disabled. Cross-organization resources are hidden with 404.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Resource not found"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, conflicting write, invalid/reused challenge, expired pairing or an attempt/session state that does not allow this action. Refresh before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Conflicting record; refresh state before retrying"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload/request body exceeds configured size limits. Reduce size before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request body is too large"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request/frame/feature limit or generation queue capacity reached. Respect Retry-After when supplied; otherwise back off. Limits are shared across replicas with Redis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request rate limit exceeded"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "A required dependency is unavailable"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "x-access": "AdminApiKey",
+        "x-rate-limits": [
+          {
+            "scope": "observed_client_ip",
+            "window_seconds": 60,
+            "default_limit": 600,
+            "configuration": "REQUESTS_PER_MINUTE"
+          }
+        ],
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+      },
+      "put": {
+        "tags": [
+          "Learning Performance"
+        ],
+        "summary": "Put Curriculum",
+        "operationId": "put_curriculum_knowledge_courses__course_id__curriculum_put",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurriculumUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurriculumState"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or rule value. detail is either a validation-error array or a human-readable string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "candidate_name"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  },
+                  "rule": {
+                    "value": {
+                      "detail": "Request does not satisfy the exam rules"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Authentication required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Administrator access required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource absent, outside the organization/session scope, deleted, or development route disabled. Cross-organization resources are hidden with 404.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Resource not found"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, conflicting write, invalid/reused challenge, expired pairing or an attempt/session state that does not allow this action. Refresh before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Conflicting record; refresh state before retrying"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload/request body exceeds configured size limits. Reduce size before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request body is too large"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request/frame/feature limit or generation queue capacity reached. Respect Retry-After when supplied; otherwise back off. Limits are shared across replicas with Redis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request rate limit exceeded"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "A required dependency is unavailable"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "x-access": "AdminApiKey",
+        "x-rate-limits": [
+          {
+            "scope": "observed_client_ip",
+            "window_seconds": 60,
+            "default_limit": 600,
+            "configuration": "REQUESTS_PER_MINUTE"
+          }
+        ],
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+      }
+    },
+    "/exam-attempts/{attempt_id}/performance": {
+      "get": {
+        "tags": [
+          "Learning Performance"
+        ],
+        "summary": "Get Performance",
+        "description": "Server-to-server result. Your platform must authenticate the learner and check candidate ownership before forwarding this answer-key-free report. Legacy exams without a snapshot remain unmapped.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "operationId": "get_performance_exam_attempts__attempt_id__performance_get",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Attempt Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceReport"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or rule value. detail is either a validation-error array or a human-readable string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "candidate_name"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  },
+                  "rule": {
+                    "value": {
+                      "detail": "Request does not satisfy the exam rules"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Authentication required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Administrator access required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource absent, outside the organization/session scope, deleted, or development route disabled. Cross-organization resources are hidden with 404.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Resource not found"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, conflicting write, invalid/reused challenge, expired pairing or an attempt/session state that does not allow this action. Refresh before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Conflicting record; refresh state before retrying"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload/request body exceeds configured size limits. Reduce size before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request body is too large"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request/frame/feature limit or generation queue capacity reached. Respect Retry-After when supplied; otherwise back off. Limits are shared across replicas with Redis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request rate limit exceeded"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "A required dependency is unavailable"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "x-access": "AdminApiKey",
+        "x-rate-limits": [
+          {
+            "scope": "observed_client_ip",
+            "window_seconds": 60,
+            "default_limit": 600,
+            "configuration": "REQUESTS_PER_MINUTE"
+          }
+        ]
+      }
+    },
+    "/exam-attempts/{attempt_id}/grades": {
+      "put": {
+        "tags": [
+          "Learning Performance"
+        ],
+        "summary": "Put Grades",
+        "description": "Replace reviewed marks for answered theory/coding questions; never execute submitted code. Platform graders own rubric application. Changes are versioned; no proctoring score is read or modified.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "operationId": "put_grades_exam_attempts__attempt_id__grades_put",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Attempt Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceReport"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or rule value. detail is either a validation-error array or a human-readable string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "candidate_name"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  },
+                  "rule": {
+                    "value": {
+                      "detail": "Request does not satisfy the exam rules"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Authentication required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Administrator access required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource absent, outside the organization/session scope, deleted, or development route disabled. Cross-organization resources are hidden with 404.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Resource not found"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, conflicting write, invalid/reused challenge, expired pairing or an attempt/session state that does not allow this action. Refresh before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Conflicting record; refresh state before retrying"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload/request body exceeds configured size limits. Reduce size before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request body is too large"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request/frame/feature limit or generation queue capacity reached. Respect Retry-After when supplied; otherwise back off. Limits are shared across replicas with Redis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request rate limit exceeded"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "A required dependency is unavailable"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "x-access": "AdminApiKey",
+        "x-rate-limits": [
+          {
+            "scope": "observed_client_ip",
+            "window_seconds": 60,
+            "default_limit": 600,
+            "configuration": "REQUESTS_PER_MINUTE"
+          }
+        ]
+      }
+    },
     "/demo-exams": {
       "post": {
         "tags": [
@@ -20223,6 +21319,189 @@
         ],
         "title": "CompletedCourse"
       },
+      "Curriculum": {
+        "properties": {
+          "course_title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Course Title"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/CurriculumModule"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Modules"
+          },
+          "review_below_percent": {
+            "type": "integer",
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Review Below Percent",
+            "default": 70
+          },
+          "minimum_questions": {
+            "type": "integer",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Minimum Questions",
+            "default": 3
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "course_title",
+          "modules"
+        ],
+        "title": "Curriculum"
+      },
+      "CurriculumLesson": {
+        "properties": {
+          "lesson_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Lesson Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "learning_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learning Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lesson_id",
+          "title"
+        ],
+        "title": "CurriculumLesson"
+      },
+      "CurriculumModule": {
+        "properties": {
+          "module_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Module Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/CurriculumLesson"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Lessons"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "module_id",
+          "title",
+          "lessons"
+        ],
+        "title": "CurriculumModule"
+      },
+      "CurriculumState": {
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "curriculum": {
+            "$ref": "#/components/schemas/Curriculum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_id",
+          "version",
+          "updated_at",
+          "curriculum"
+        ],
+        "title": "CurriculumState"
+      },
+      "CurriculumUpdate": {
+        "properties": {
+          "course_title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Course Title"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/CurriculumModule"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Modules"
+          },
+          "review_below_percent": {
+            "type": "integer",
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Review Below Percent",
+            "default": 70
+          },
+          "minimum_questions": {
+            "type": "integer",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Minimum Questions",
+            "default": 3
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Expected Version",
+            "description": "0 creates a catalog; updates require the last returned version. PUT replaces the whole catalog."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "course_title",
+          "modules",
+          "expected_version"
+        ],
+        "title": "CurriculumUpdate"
+      },
       "DefaultPolicy": {
         "properties": {
           "policy": {
@@ -21494,6 +22773,31 @@
         ],
         "title": "GenerationJobStatus"
       },
+      "GradeUpdate": {
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Expected Revision"
+          },
+          "grades": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedQuestionGrade"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Grades",
+            "description": "Full replacement of reviewed grades for answered theory/coding questions. Omitted answered questions return to pending grading; objective/gap grades are automatic."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_revision",
+          "grades"
+        ],
+        "title": "GradeUpdate"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -21714,6 +23018,43 @@
         ],
         "title": "KnowledgeExamRequest"
       },
+      "LearningRecommendation": {
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "module_id": {
+            "type": "string",
+            "title": "Module Id"
+          },
+          "module_title": {
+            "type": "string",
+            "title": "Module Title"
+          },
+          "score_percent": {
+            "type": "number",
+            "title": "Score Percent"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonPerformance"
+            },
+            "type": "array",
+            "title": "Lessons"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "course_id",
+          "module_id",
+          "module_title",
+          "score_percent",
+          "lessons"
+        ],
+        "title": "LearningRecommendation"
+      },
       "LessonIndexed": {
         "properties": {
           "document_id": {
@@ -21742,6 +23083,93 @@
           "chunks_indexed"
         ],
         "title": "LessonIndexed"
+      },
+      "LessonPerformance": {
+        "properties": {
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
+          },
+          "answered_count": {
+            "type": "integer",
+            "title": "Answered Count"
+          },
+          "graded_count": {
+            "type": "integer",
+            "title": "Graded Count"
+          },
+          "earned_points": {
+            "type": "number",
+            "title": "Earned Points"
+          },
+          "possible_points": {
+            "type": "integer",
+            "title": "Possible Points"
+          },
+          "graded_possible_points": {
+            "type": "integer",
+            "title": "Graded Possible Points"
+          },
+          "score_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Percent",
+            "description": "Null until all questions in this group are graded and the attempt was submitted or timed out. No proctoring-point deductions."
+          },
+          "lesson_id": {
+            "type": "string",
+            "title": "Lesson Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "learning_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learning Url"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_assessed",
+              "pending_grading",
+              "incomplete_attempt",
+              "limited_evidence",
+              "review_recommended",
+              "on_track"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_count",
+          "answered_count",
+          "graded_count",
+          "earned_points",
+          "possible_points",
+          "graded_possible_points",
+          "score_percent",
+          "lesson_id",
+          "title",
+          "learning_url",
+          "status"
+        ],
+        "title": "LessonPerformance"
       },
       "LessonText": {
         "properties": {
@@ -21810,6 +23238,114 @@
         "title": "ManualOffenseRequest",
         "description": "Admin payload for manually logging a custom offense against a session."
       },
+      "ModulePerformance": {
+        "properties": {
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
+          },
+          "answered_count": {
+            "type": "integer",
+            "title": "Answered Count"
+          },
+          "graded_count": {
+            "type": "integer",
+            "title": "Graded Count"
+          },
+          "earned_points": {
+            "type": "number",
+            "title": "Earned Points"
+          },
+          "possible_points": {
+            "type": "integer",
+            "title": "Possible Points"
+          },
+          "graded_possible_points": {
+            "type": "integer",
+            "title": "Graded Possible Points"
+          },
+          "score_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Percent",
+            "description": "Null until all questions in this group are graded and the attempt was submitted or timed out. No proctoring-point deductions."
+          },
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "course_title": {
+            "type": "string",
+            "title": "Course Title"
+          },
+          "curriculum_version": {
+            "type": "integer",
+            "title": "Curriculum Version"
+          },
+          "module_id": {
+            "type": "string",
+            "title": "Module Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_assessed",
+              "pending_grading",
+              "incomplete_attempt",
+              "limited_evidence",
+              "review_recommended",
+              "on_track"
+            ],
+            "title": "Status"
+          },
+          "review_below_percent": {
+            "type": "integer",
+            "title": "Review Below Percent"
+          },
+          "minimum_questions": {
+            "type": "integer",
+            "title": "Minimum Questions"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonPerformance"
+            },
+            "type": "array",
+            "title": "Lessons"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_count",
+          "answered_count",
+          "graded_count",
+          "earned_points",
+          "possible_points",
+          "graded_possible_points",
+          "score_percent",
+          "course_id",
+          "course_title",
+          "curriculum_version",
+          "module_id",
+          "title",
+          "status",
+          "review_below_percent",
+          "minimum_questions",
+          "lessons"
+        ],
+        "title": "ModulePerformance"
+      },
       "MonitorState": {
         "properties": {
           "client_id": {
@@ -21870,6 +23406,106 @@
         ],
         "title": "PairRequest"
       },
+      "PerformanceReport": {
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "title": "Attempt Id"
+          },
+          "exam_id": {
+            "type": "string",
+            "title": "Exam Id"
+          },
+          "candidate_id": {
+            "type": "string",
+            "title": "Candidate Id"
+          },
+          "attempt_status": {
+            "type": "string",
+            "title": "Attempt Status"
+          },
+          "ended_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended Reason"
+          },
+          "result_status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending_grading",
+              "not_completed"
+            ],
+            "title": "Result Status"
+          },
+          "grade_revision": {
+            "type": "integer",
+            "title": "Grade Revision"
+          },
+          "graded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graded At"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/ScoreSummary"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ModulePerformance"
+            },
+            "type": "array",
+            "title": "Modules"
+          },
+          "unmapped": {
+            "$ref": "#/components/schemas/ScoreSummary"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionPerformance"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "recommendations": {
+            "items": {
+              "$ref": "#/components/schemas/LearningRecommendation"
+            },
+            "type": "array",
+            "title": "Recommendations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "exam_id",
+          "candidate_id",
+          "attempt_status",
+          "ended_reason",
+          "result_status",
+          "grade_revision",
+          "graded_at",
+          "overall",
+          "modules",
+          "unmapped",
+          "questions",
+          "recommendations"
+        ],
+        "title": "PerformanceReport"
+      },
       "ProposalReviewRequest": {
         "properties": {
           "decision": {
@@ -21895,6 +23531,114 @@
         ],
         "title": "ProposalReviewRequest"
       },
+      "QuestionPerformance": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "question_type": {
+            "type": "string",
+            "title": "Question Type"
+          },
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "module_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module Id"
+          },
+          "lesson_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson Id"
+          },
+          "mapping_status": {
+            "type": "string",
+            "enum": [
+              "mapped",
+              "unmapped",
+              "ambiguous_source"
+            ],
+            "title": "Mapping Status"
+          },
+          "possible_points": {
+            "type": "integer",
+            "title": "Possible Points"
+          },
+          "earned_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earned Points"
+          },
+          "grading_status": {
+            "type": "string",
+            "enum": [
+              "automatic",
+              "reviewed",
+              "pending"
+            ],
+            "title": "Grading Status"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "correct",
+              "partial",
+              "incorrect",
+              "unanswered",
+              "pending"
+            ],
+            "title": "Outcome"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_id",
+          "question_type",
+          "course_id",
+          "module_id",
+          "lesson_id",
+          "mapping_status",
+          "possible_points",
+          "earned_points",
+          "grading_status",
+          "outcome"
+        ],
+        "title": "QuestionPerformance"
+      },
       "ReviewRequest": {
         "properties": {
           "decision": {
@@ -21919,6 +23663,95 @@
           "reason"
         ],
         "title": "ReviewRequest"
+      },
+      "ReviewedQuestionGrade": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Question Id"
+          },
+          "earned_points": {
+            "type": "number",
+            "multipleOf": 0.01,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Earned Points"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback",
+            "description": "Optional learner-visible feedback. Do not include private tests, reference solutions or answer keys."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_id",
+          "earned_points"
+        ],
+        "title": "ReviewedQuestionGrade"
+      },
+      "ScoreSummary": {
+        "properties": {
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
+          },
+          "answered_count": {
+            "type": "integer",
+            "title": "Answered Count"
+          },
+          "graded_count": {
+            "type": "integer",
+            "title": "Graded Count"
+          },
+          "earned_points": {
+            "type": "number",
+            "title": "Earned Points"
+          },
+          "possible_points": {
+            "type": "integer",
+            "title": "Possible Points"
+          },
+          "graded_possible_points": {
+            "type": "integer",
+            "title": "Graded Possible Points"
+          },
+          "score_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Percent",
+            "description": "Null until all questions in this group are graded and the attempt was submitted or timed out. No proctoring-point deductions."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_count",
+          "answered_count",
+          "graded_count",
+          "earned_points",
+          "possible_points",
+          "graded_possible_points",
+          "score_percent"
+        ],
+        "title": "ScoreSummary"
       },
       "ScoringConfigSchema": {
         "properties": {

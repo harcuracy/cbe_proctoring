@@ -10,7 +10,7 @@ Base URL: `https://dewv42evtpuvi.cloudfront.net`
    secret `ai-proctor-staging/runtime`. Keep it in your local/private Postman values.
    The exported files contain no credentials. Do not share an environment after
    adding credentials, session tokens, or private exam responses.
-4. Send individual requests in the workflow order below. All 76 documented HTTP
+4. Send individual requests in the workflow order below. All 80 documented HTTP
    operations are included, with example bodies generated from the API schema.
    Replace sample identifiers and fields with the test data required by each flow.
 
@@ -38,7 +38,7 @@ The collection also supports these explicit environment switches:
 | Variable | Enables |
 |---|---|
 | `allow_writes` | Non-GET requests; defaults to false |
-| `allow_settings_changes` | Saving scoring/default-policy settings; defaults to false |
+| `allow_settings_changes` | Saving scoring/default-policy settings or course curricula; defaults to false |
 | `allow_ai_calls` | Hosted generation and PDF/text embedding requests; defaults to false |
 | `allow_delete` | Deleting the selected session; defaults to false |
 

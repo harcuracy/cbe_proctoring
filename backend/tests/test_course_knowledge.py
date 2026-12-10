@@ -201,6 +201,31 @@ class KnowledgeApiTests(ServiceCase):
             self.assertNotIn(RESULT["questions"][0]["question"], row.payload_encrypted)
             self.assertEqual(db.query(LearnerQuestionHistory).filter_by(candidate_id=self.candidate).count(), 1)
 
+    def test_generation_freezes_trusted_module_mapping_and_marks_ambiguous_quotes(self):
+        catalog = {"expected_version": 0, "course_title": "Python", "modules": [
+            {"module_id": "python-basics", "title": "Basics", "lessons": [{"lesson_id": "lists", "title": "Lists"}]}]}
+        path = "/knowledge/courses/python-intro/curriculum"
+        existing = self.client.get(path, headers=self.admin)
+        if existing.status_code == 200:
+            catalog["expected_version"] = existing.json()["version"]
+        created = self.client.put(path, headers=self.admin, json=catalog)
+        self.assertEqual(created.status_code, 200, created.text)
+        response = self.generate()
+        self.assertEqual(response.status_code, 200, response.text)
+        saved = self.client.get("/knowledge/exams/" + response.json()["exam"]["exam_id"], headers=self.admin).json()
+        self.assertEqual(saved["learning_snapshot"]["questions"][0]["module_id"], "python-basics")
+        self.assertEqual(saved["learning_snapshot"]["courses"][0]["version"], created.json()["version"])
+        # The same quote in different lessons is insufficient evidence for assigning a module.
+        self.mocks["app.knowledge_api.retrieve"].return_value = [CHUNK, {**CHUNK, "lesson_id": "another-lesson"}]
+        fresh = copy.deepcopy(RESULT)
+        fresh["questions"][0]["question"] = "Design a bounds check for an index before accessing a list element."
+        self.mocks["app.exam_generation.complete_json"].return_value = json.dumps(fresh)
+        second = self.generate()
+        self.assertEqual(second.status_code, 200, second.text)
+        ambiguous = self.client.get("/knowledge/exams/" + second.json()["exam"]["exam_id"], headers=self.admin).json()
+        self.assertEqual(ambiguous["learning_snapshot"]["questions"][0]["mapping_status"], "ambiguous_source")
+        self.assertIsNone(ambiguous["learning_snapshot"]["questions"][0]["module_id"])
+
     def test_retake_rejects_repeats_then_accepts_fresh_question_without_resetting_history(self):
         self.assertEqual(self.generate().status_code, 200)
         repeated = self.generate()

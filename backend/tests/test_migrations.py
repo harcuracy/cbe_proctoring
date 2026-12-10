@@ -13,6 +13,27 @@ from app.data_models import CourseExamAttempt, ProctorEvent, ProctorSession, Pro
 
 
 class MigrationTests(unittest.TestCase):
+    def test_learning_upgrade_adds_tables_preserves_attempts_and_can_downgrade(self):
+        with tempfile.TemporaryDirectory(prefix="proctor-learning-migration-") as directory:
+            engine = create_engine("sqlite:///" + (Path(directory) / "v12.db").as_posix())
+            metadata = MetaData()
+            Table("course_exam_attempts", metadata, *(Column(c.name, c.type, primary_key=c.primary_key, nullable=True)
+                for c in CourseExamAttempt.__table__.columns))
+            metadata.create_all(engine)
+            with engine.begin() as connection:
+                connection.execute(text("INSERT INTO course_exam_attempts(id,status,answers_encrypted) VALUES('retained','submitted','unchanged-ciphertext')"))
+                config = Config(str(SERVICE_DIR / "alembic.ini"))
+                config.attributes["connection"] = connection
+                command.stamp(config, "0012_reviewed_policy_points")
+                command.upgrade(config, "head")
+                self.assertTrue({"course_curricula", "attempt_academic_grades"} <= set(inspect(connection).get_table_names()))
+                row = connection.execute(text("SELECT status,answers_encrypted FROM course_exam_attempts")).one()
+                self.assertEqual(tuple(row), ("submitted", "unchanged-ciphertext"))
+                command.downgrade(config, "0012_reviewed_policy_points")
+                self.assertNotIn("course_curricula", inspect(connection).get_table_names())
+                self.assertEqual(connection.execute(text("SELECT COUNT(*) FROM course_exam_attempts")).scalar(), 1)
+            engine.dispose()
+
     def test_reviewed_points_upgrade_preserves_answers_and_does_not_backfill(self):
         with tempfile.TemporaryDirectory(prefix="proctor-reviewed-migration-") as directory:
             engine = create_engine("sqlite:///" + (Path(directory) / "v11.db").as_posix())

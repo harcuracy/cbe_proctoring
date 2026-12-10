@@ -78,9 +78,12 @@ Implementation defaults are not signed retention terms; confirm deployed setting
   pairing invalidates camera credentials but is not an immediate evidence-erasure
   promise. Session deletion/retention governs the linked retained record.
 - Deleting a proctoring session revokes its access and removes linked evidence.
-  Controlled attempt/answer records are retained separately, with their session
-  link removed. Course content, learner progress, generated exams and question
-  history also do not use the proctor-session retention timer. There is no single
+  Controlled attempt/answer records and academic grades are retained separately,
+  with the attempt's session link removed. Course/module/lesson catalogs,
+  generated-exam curriculum snapshots, course content, learner progress,
+  generated exams and question history also do not use the proctor-session
+  retention timer. The performance route remains accessible to the authorized
+  platform server after the proctoring session is removed. There is no single
   candidate-wide erasure API covering all these stores.
 - Backup, log, Qdrant and configured provider retention/deletion need separately
   agreed procedures. A successful session DELETE is not proof that third-party

@@ -2958,6 +2958,182 @@
       ]
     },
     {
+      "name": "Learning Performance",
+      "item": [
+        {
+          "name": "GET /knowledge/courses/{course_id}/curriculum",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/knowledge/courses/{{course_id}}/curriculum",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.version) pm.environment.set('curriculum_version', String(data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PUT /knowledge/courses/{course_id}/curriculum",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/knowledge/courses/{{course_id}}/curriculum",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_title\": \"synthetic-test\",\n  \"modules\": [\n    {\n      \"module_id\": \"synthetic-test\",\n      \"title\": \"Synthetic Python course\",\n      \"lessons\": [\n        {\n          \"lesson_id\": \"synthetic-lists\",\n          \"title\": \"Synthetic Python course\"\n        }\n      ]\n    }\n  ],\n  \"review_below_percent\": 70,\n  \"minimum_questions\": 3,\n  \"expected_version\": {{curriculum_version}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get('allow_writes') !== 'true') pm.execution.skipRequest();",
+                  "if (pm.environment.get('allow_settings_changes') !== 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.version) pm.environment.set('curriculum_version', String(data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET /exam-attempts/{attempt_id}/performance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/exam-attempts/{{attempt_id}}/performance",
+            "description": "Server-to-server result. Your platform must authenticate the learner and check candidate ownership before forwarding this answer-key-free report. Legacy exams without a snapshot remain unmapped.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.grade_revision !== undefined) pm.environment.set('grade_revision', String(data.grade_revision));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PUT /exam-attempts/{attempt_id}/grades",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/exam-attempts/{{attempt_id}}/grades",
+            "description": "Replace reviewed marks for answered theory/coding questions; never execute submitted code. Platform graders own rubric application. Changes are versioned; no proctoring score is read or modified.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_revision\": {{grade_revision}},\n  \"grades\": [\n    {\n      \"question_id\": \"synthetic-test\",\n      \"earned_points\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get('allow_writes') !== 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.grade_revision !== undefined) pm.environment.set('grade_revision', String(data.grade_revision));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Local Demo Exam",
       "item": [
         {

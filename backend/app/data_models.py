@@ -25,6 +25,26 @@ class LearnerCourseProgress(Base):
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
+class CourseCurriculum(Base):
+    __tablename__ = "course_curricula"
+    organization_id = Column(String(128), primary_key=True)
+    course_id = Column(String(128), primary_key=True)
+    payload_encrypted = Column(Text, nullable=False)
+    version_id = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    __mapper_args__ = {"version_id_col": version_id}
+
+
+class AttemptAcademicGrade(Base):
+    __tablename__ = "attempt_academic_grades"
+    attempt_id = Column(String(32), ForeignKey("course_exam_attempts.id", ondelete="CASCADE"), primary_key=True)
+    organization_id = Column(String(128), nullable=False, index=True)
+    payload_encrypted = Column(Text, nullable=False)
+    version_id = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    __mapper_args__ = {"version_id_col": version_id}
+
+
 class ExamGenerationLease(Base):
     __tablename__ = "exam_generation_leases"
     organization_id = Column(String(128), primary_key=True)

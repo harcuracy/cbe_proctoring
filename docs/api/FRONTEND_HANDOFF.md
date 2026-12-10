@@ -1,7 +1,7 @@
 # Floor9 backend API handoff for frontend developers
 
-Updated 9 December 2026. Use this contract to build a replacement learner UI and
-administrator dashboard against the deployed backend. It covers all 76 HTTP
+Updated 10 December 2026. Use this contract to build a replacement learner UI and
+administrator dashboard against the deployed backend. It covers all 80 HTTP
 operations in the exported OpenAPI schema, the operational metrics route, and
 both WebSocket feeds. Development-only routes are identified separately.
 
@@ -99,9 +99,10 @@ Add both the exam/admin origin and any different phone-page origin to the backen
 allowlist. REST requests still target the API base, irrespective of your UI routes.
 
 The surrounding platform supplies user/admin login, learner enrollment and
-authorization, delivery of candidate access, and academic grading/results. Those
-are separate from proctoring review scores and are not supplied as login or
-grading endpoints by this backend.
+authorization, delivery of candidate access, and the learner results page.
+The backend supplies objective/gap marking and module performance reports;
+the platform supplies reviewed theory/coding marks and controls result release
+and retake eligibility. Academic marks remain separate from proctoring points.
 
 ## Credential requirements
 
@@ -281,8 +282,9 @@ Retrieve the completed private assignment on your server using its `exam_id`.
 Session WebSockets provide monitoring updates, with reconnect/resync through HTTP.
 They are not a durable generation-result webhook. A platform scheduled job can
 reconcile saved attempt/review states, but must not replace the live candidate
-heartbeat, monitoring or answer-save loops. Controlled attempts do not expose an
-automatic academic-grade calculation endpoint.
+heartbeat, monitoring or answer-save loops. After closure, read the performance
+endpoint below. It marks objective/gap answers automatically; answered theory
+and coding questions remain pending until reviewed marks are supplied.
 
 ### Privacy references and launch decisions
 
@@ -349,7 +351,7 @@ timer continues during interruptions. Lock answers while monitoring is missing.
 | POST | `/exam-attempts/{attempt_id}/heartbeat` | Candidate | Report current monitoring health using the same `MonitorState`. Returns authoritative attempt state. |
 | POST | `/exam-attempts/{attempt_id}/signals` | Candidate | Report `{client_id, event_id, kind}`. Kinds: `voice_activity`, `attention_lost`, `attention_restored`. Retries reuse the same event ID. |
 | PUT | `/exam-attempts/{attempt_id}/answers` | Candidate | Save `{client_id, answer_revision, answers}`. The full map replaces previous answers. |
-| POST | `/exam-attempts/{attempt_id}/submit` | Candidate | Save the same answer-body shape and close the active attempt. No automatic academic grading is performed. |
+| POST | `/exam-attempts/{attempt_id}/submit` | Candidate | Save the same answer-body shape and close the active attempt. Read academic marks separately through the platform-server performance endpoint. |
 
 Example issuance body; replace the sample version with the one actually read:
 
@@ -619,7 +621,31 @@ generation POSTs as polling. Once completed, review the saved exam, then issue
 its `exam_id`. The four exam types are `objective`, `theory`, `fill_in_gap` and
 `coding_lab`. Coding additionally supports `coding_language` values `python`,
 `javascript`, `java`, `cpp`, `csharp`, `go`. This service stores coding answers as
-text; the platform owns any isolated execution, grading and learner results.
+text; the platform owns any isolated execution and reviewed grading. Submit
+reviewed marks through the grades endpoint; the backend does not execute code.
+
+## Learning performance after an exam
+
+All four new operations use **AdminApiKey on the platform server**. The learner
+browser calls your own authenticated results route. Your server verifies that
+the attempt belongs to that learner, reads the report, then forwards it. Never
+send the admin key or the saved private assignment to the browser.
+
+| Method | Path | Purpose |
+|---|---|---|
+| PUT | `/knowledge/courses/{course_id}/curriculum` | Replace trusted course/module/lesson metadata, lesson URLs and recommendation settings. Create with `expected_version: 0`; subsequent writes require the returned version. Does not upload lesson text or authorize study progress. |
+| GET | `/knowledge/courses/{course_id}/curriculum` | Read the current catalog and version for editing/synchronization. |
+| GET | `/exam-attempts/{attempt_id}/performance` | Read weighted academic marks, per-question outcomes, module/lesson breakdown and revisit recommendations after closure. Returns 409 while ready/active. Contains no marking key or submitted answer text. |
+| PUT | `/exam-attempts/{attempt_id}/grades` | Replace reviewed marks for answered theory/coding questions using `expected_revision` from the report. Returns the updated report. Objective/gap marks cannot be overwritten here. |
+
+See [LEARNING_PERFORMANCE.md](LEARNING_PERFORMANCE.md) for payloads, release flow,
+evidence statuses, grading rules and retakes. Sync the curriculum **before**
+generating an exam: new knowledge-generated exams freeze the module mapping
+from each question's source lesson. Later catalog edits do not change old exams.
+Legacy exams and missing/ambiguous lesson mappings are explicitly unmapped;
+the service does not guess a module from question wording. Modules omitted by
+retrieval/question selection are `not_assessed`; generation does not guarantee
+every module or lesson will be tested.
 
 ## Direct text generation and draft review
 
@@ -719,7 +745,8 @@ These four operations are present in the exported development schema but return
 - This handoff: `docs/api/FRONTEND_HANDOFF.md`.
 - [OpenAPI schema](../../backend/openapi.json): all operations, security requirements, error contracts and available request/response schemas.
 - [Data handling](DATA_HANDLING.md): implementation behavior and outstanding product/policy decisions.
-- [Postman collection](floor9.postman_collection.json): all 76 documented HTTP operations and placeholder examples.
+- [Learning performance](LEARNING_PERFORMANCE.md): curriculum sync, marking, module reports and retake integration.
+- [Postman collection](floor9.postman_collection.json): all 80 documented HTTP operations and placeholder examples.
 - [Postman environment](floor9.postman_environment.json): empty credential fields and opt-in write/AI/settings/delete switches.
 
 Postman examples are shapes to adapt; browser-generated SDP, real monitoring

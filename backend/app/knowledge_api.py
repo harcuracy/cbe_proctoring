@@ -317,11 +317,15 @@ async def generate_and_save(request, principal, db, *, job=None):
             raise HTTPException(409, "Fresh questions could not be produced from the studied material. Add more approved course content or revise the exam scope")
         sources = []
         for answer in result.answer_key:
-            chunk = next((chunk for chunk in source_chunks if chunk["course_id"] == answer.course_id and answer.source_quote in chunk["text"]), None)
+            matches = [chunk for chunk in source_chunks if chunk["course_id"] == answer.course_id and answer.source_quote in chunk["text"]]
+            chunk = matches[0] if matches else None
             if not chunk:
                 # A quote spanning artificial chunk boundaries has no valid source location.
                 raise HTTPException(502, "A generated question could not be traced to an indexed source chunk")
-            sources.append({"question_id": answer.question_id, **{key: value for key, value in chunk.items() if key != "text"}})
+            source = {"question_id": answer.question_id, **{key: value for key, value in chunk.items() if key != "text"}}
+            if len({item.get("lesson_id") for item in matches}) > 1:
+                source["ambiguous_lesson_source"] = True
+            sources.append(source)
         publication = question_registry.acquire(db, organization)
         try:
             if config.reuse_policy == "organization":
@@ -356,8 +360,10 @@ def _publish_exam(db, config, organization, candidate, token, publication, resul
     if claimed != 1:
         db.rollback()
         raise HTTPException(409, "Generation lease expired; no exam was saved")
+    from app.curriculum import snapshot
+    learning = snapshot(db, organization, {answer.course_id for answer in result.answer_key}, sources)
     db.add(StoredCourseExam(exam_id=result.exam.exam_id, organization_id=organization, candidate_id=candidate,
-        payload_encrypted=sealed({"assignment": result.model_dump(), "sources": sources})))
+        payload_encrypted=sealed({"assignment": result.model_dump(), "sources": sources, "learning_snapshot": learning})))
     db.flush()
     for item in accepted:
         db.add(LearnerQuestionHistory(organization_id=organization, candidate_id=candidate, exam_id=result.exam.exam_id,

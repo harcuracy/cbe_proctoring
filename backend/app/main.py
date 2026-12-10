@@ -27,10 +27,12 @@ from app.generation_jobs import router as generation_job_router, worker as exam_
 from app.request_limits import RuntimeMiddleware, redis_client
 from app.evidence_storage import evidence_root
 from app.openapi_contract import install_openapi
+from app.curriculum import router as curriculum_router
+from app.performance_api import router as performance_router
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = "0012_reviewed_policy_points"
+SCHEMA_VERSION = "0013_learning_performance"
 
 
 class ProbeTrustedHostMiddleware(TrustedHostMiddleware):
@@ -115,6 +117,8 @@ app.include_router(exam_api.router)
 app.include_router(knowledge_api.router)
 app.include_router(generation_job_router)
 app.include_router(attempt_api.router)
+app.include_router(curriculum_router)
+app.include_router(performance_router)
 app.include_router(demo_exam_api.router)
 
 
