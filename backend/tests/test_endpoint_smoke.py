@@ -56,16 +56,30 @@ class EndpointSmokeTests(ServiceCase):
         self.assertEqual(removed_setting.status_code, 422)
 
     def test_operational_endpoints_and_metrics_authentication(self):
-        for path in ("/", "/health/live", "/health/ready", "/capabilities",
-                     "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"):
+        for path in ("/", "/health/live", "/health/ready", "/capabilities", "/openapi.json"):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200, response.text)
+        for hidden_path in ("/docs", "/docs/oauth2-redirect", "/redoc"):
+            with self.subTest(path=hidden_path):
+                self.assertEqual(self.client.get(hidden_path).status_code, 404)
         self.assertIn("/sessions", self.client.get("/openapi.json").json()["paths"])
         self.assertEqual(self.client.get("/metrics").status_code, 401)
         response = self.client.get("/metrics", headers=self.admin)
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn("# HELP", response.text)
+
+    def test_scalar_api_reference_is_dev_only_and_excluded_from_schema(self):
+        import importlib.util
+        if importlib.util.find_spec("scalar_fastapi") is None:
+            self.skipTest("scalar-fastapi is not installed")
+        response = self.client.get("/scalar")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("text/html", response.headers.get("content-type", ""))
+        self.assertIn("/openapi.json", response.text)
+        self.assertIn("scalar", response.text.lower())
+        with patch("app.main.production", return_value=True):
+            self.assertEqual(self.client.get("/scalar").status_code, 404)
 
     def test_session_config_events_and_original_evidence(self):
         session = self.create()

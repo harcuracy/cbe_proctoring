@@ -26,7 +26,7 @@ function localMonitorAssets() {
 }
 
 const proxy = {
-  '^/(api-keys|second-cameras|exam-attempts|knowledge|demo-exams|exams|sessions|health|vlm|ws|metrics|capabilities|docs|openapi\\.json)(/|$)': {
+  '^/(api-keys|second-cameras|exam-attempts|knowledge|demo-exams|exams|sessions|health|vlm|ws|metrics|capabilities|scalar|openapi\\.json)(/|$)': {
     target: 'http://127.0.0.1:8000',
     ws: true,
   },

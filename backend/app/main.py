@@ -32,6 +32,12 @@ from app.performance_api import router as performance_router
 from app.api_key_api import router as api_key_router
 from app.api_permissions import api_key_permission_context
 
+try:
+    from scalar_fastapi import Theme, get_scalar_api_reference
+except ImportError:
+    Theme = None
+    get_scalar_api_reference = None
+
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
 SCHEMA_VERSION = "0014_managed_api_keys"
@@ -105,7 +111,7 @@ async def lifespan(app):
         manager.connections.clear()
 
 
-app = FastAPI(title="AI Exam Proctoring Service", version="3.3.0", lifespan=lifespan, dependencies=[Depends(api_key_permission_context)], docs_url=None if production() else "/docs", redoc_url=None if production() else "/redoc", openapi_url=None if production() else "/openapi.json")
+app = FastAPI(title="AI Exam Proctoring Service", version="3.3.0", lifespan=lifespan, dependencies=[Depends(api_key_permission_context)], docs_url=None, redoc_url=None, openapi_url=None if production() else "/openapi.json")
 install_openapi(app)
 app.add_middleware(RuntimeMiddleware)
 app.add_middleware(ProbeTrustedHostMiddleware, allowed_hosts=[host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")])
@@ -130,6 +136,22 @@ def testing_ui_redirect():
     if production():
         raise HTTPException(404, "Not found")
     return RedirectResponse("/test-ui/")
+
+
+@app.get("/scalar", include_in_schema=False)
+def scalar_docs():
+    if production() or get_scalar_api_reference is None or not app.openapi_url:
+        raise HTTPException(404, "Not found")
+    return get_scalar_api_reference(
+        openapi_url=app.openapi_url,
+        title="Floor9 — AI Exam Proctoring API",
+        dark_mode=True,
+        show_sidebar=True,
+        default_open_all_tags=True,
+        theme=Theme.BLUE_PLANET,
+        telemetry=False,
+        persist_auth=False,
+    )
 
 
 @app.get("/test-ui/{asset:path}", include_in_schema=False)

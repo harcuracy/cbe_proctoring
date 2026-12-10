@@ -21,3 +21,4 @@ prometheus-client>=0.20
 langgraph>=1.0,<2
 httpx>=0.28,<1
 pypdf>=7.2,<8
+scalar-fastapi>=1.14,<2
