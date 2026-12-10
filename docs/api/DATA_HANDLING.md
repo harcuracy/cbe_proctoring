@@ -91,6 +91,14 @@ Implementation defaults are not signed retention terms; confirm deployed setting
 
 ## Decisions to record before live use
 
+Managed integration API keys store only a SHA-256 digest of a high-entropy random
+credential, plus its organization, name, permissions, timestamps and rotation
+links. Raw keys are returned only on creation/rotation; listing never returns the
+secret or hash. Key lifecycle audit entries contain IDs and permission metadata,
+not raw credentials. These records do not follow the proctor-session retention
+timer. Revoking an integration key blocks its future authenticated requests; it
+does not erase candidate records or revoke independently issued exam/phone tokens.
+
 The responsible platform and operator should record the real notice and processing
 references; enabled camera/voice/identity/AI features and accommodations; who may
 review, appeal and receive data; actual hosting/providers; retention and deletion

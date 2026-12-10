@@ -25,7 +25,7 @@
               }
             ],
             "url": "{{base_url}}/sessions",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"candidate_id\": \"{{candidate_id}}\",\n  \"privacy_notice_version\": \"synthetic-test-v1\",\n  \"lawful_basis_reference\": \"synthetic-endpoint-check\"\n}",
@@ -76,7 +76,7 @@
               }
             ],
             "url": "{{base_url}}/sessions",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -106,7 +106,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/scoring-config",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -141,7 +141,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/scoring-config",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -190,7 +190,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/check-heartbeats",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -234,7 +234,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/scoring-config",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -283,7 +283,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/scoring-config",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -313,7 +313,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}",
-            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -343,7 +343,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}?reason=Synthetic endpoint test",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:delete. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -383,7 +383,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/events",
-            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -414,7 +414,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/end",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -453,7 +453,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/enroll-face",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: identity:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -512,7 +512,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/reset-identity",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: identity:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Synthetic endpoint test\"\n}",
@@ -560,7 +560,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/rotate-token",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -602,7 +602,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/frame-challenge",
-            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -642,7 +642,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/events/{{event_id}}/snapshot",
-            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -677,7 +677,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/analyze-frame",
-            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 120 per credential. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 120 per credential. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -731,7 +731,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/violation",
-            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"violation_type\": \"tab_switch\"\n}",
@@ -784,7 +784,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/events/{{event_id}}",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"points\": 1,\n  \"reason\": \"Synthetic endpoint test\"\n}",
@@ -837,7 +837,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/manual-offense",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"event_type\": \"manual_admin_flag\",\n  \"description\": \"Synthetic endpoint observation\",\n  \"points\": 1\n}",
@@ -890,7 +890,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/review",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"clear\",\n  \"reason\": \"Synthetic endpoint test\"\n}",
@@ -938,7 +938,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/audit",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1028,7 +1028,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/second-camera",
-            "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: attempts:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1231,7 +1231,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/second-camera/frame",
-            "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1503,7 +1503,7 @@
               }
             ],
             "url": "{{base_url}}/vlm/status",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: operations:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1533,7 +1533,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/vlm-reviews",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1563,7 +1563,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/vlm-reviews",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1602,7 +1602,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/vlm-reviews/{{review_id}}",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1632,7 +1632,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/vlm-reviews/{{review_id}}/frames/{{frame_index}}",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1667,7 +1667,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/visual-proposals",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1697,7 +1697,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/visual-proposals/{{proposal_id}}/snapshot",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1732,7 +1732,7 @@
               }
             ],
             "url": "{{base_url}}/sessions/{{session_id}}/visual-proposals/{{proposal_id}}/review",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"accept\",\n  \"reason\": \"Synthetic endpoint test\"\n}",
@@ -1785,7 +1785,7 @@
               }
             ],
             "url": "{{base_url}}/exams/generation-status",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1820,7 +1820,7 @@
               }
             ],
             "url": "{{base_url}}/exams/validate-draft",
-            "description": "Validate an edited local draft. No storage, provider call, or publication.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
+            "description": "Validate an edited local draft. No storage, provider call, or publication.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
             "body": {
               "mode": "raw",
               "raw": "{{exam_draft}}",
@@ -1873,7 +1873,7 @@
               }
             ],
             "url": "{{base_url}}/exams/generate",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:stateless_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:stateless_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"candidate_id\": \"{{candidate_id}}\",\n  \"completed_courses\": [\n    {\n      \"course_id\": \"synthetic-python\",\n      \"title\": \"Synthetic Python course\",\n      \"content\": \"Python lists are ordered mutable collections. Indexes start at zero. The append method adds an item at the end.\"\n    }\n  ],\n  \"question_count\": 2,\n  \"difficulty\": \"medium\",\n  \"duration_minutes\": 30,\n  \"exam_type\": \"objective\",\n  \"coding_language\": \"python\"\n}",
@@ -1928,7 +1928,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/status",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1958,7 +1958,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/connection-check",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -1997,7 +1997,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/question-index/initialize",
-            "description": "Provision the separate used-question index and repair this tenant's mirror.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Provision the separate used-question index and repair this tenant's mirror.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2041,7 +2041,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/learners/{{candidate_id}}/progress",
-            "description": "Call only from your trusted LMS after verifying enrollment and studied lessons.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Call only from your trusted LMS after verifying enrollment and studied lessons.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"courses\": [\n    {\n      \"course_id\": \"synthetic-python\",\n      \"title\": \"Synthetic Python course\",\n      \"lesson_ids\": [\n        \"synthetic-test\"\n      ]\n    }\n  ]\n}",
@@ -2089,7 +2089,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/learners/{{candidate_id}}/progress",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2124,7 +2124,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generate-exam",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:knowledge_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:knowledge_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"candidate_id\": \"{{candidate_id}}\",\n  \"course_ids\": [\n    \"synthetic-test\"\n  ],\n  \"question_count\": 10,\n  \"difficulty\": \"hard\",\n  \"duration_minutes\": 30,\n  \"exam_type\": \"objective\",\n  \"coding_language\": \"python\",\n  \"focus\": \"\"\n}",
@@ -2173,7 +2173,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/exams/{{exam_id}}",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser."
           },
           "event": [
             {
@@ -2203,7 +2203,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/exams",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2233,7 +2233,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/pdf",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 2 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 2 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -2303,7 +2303,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/lessons",
-            "description": "Index plain text from a trusted learning platform, replacing this lesson's previous sources.\n\nIdentical retries use stable point IDs. Publish the full current lesson and wait\nfor success before requesting an exam. This does not mark any learner complete.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 20 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Index plain text from a trusted learning platform, replacing this lesson's previous sources.\n\nIdentical retries use stable point IDs. Publish the full current lesson and wait\nfor success before requesting an exam. This does not mark any learner complete.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 20 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"course_id\": \"synthetic-python\",\n  \"lesson_id\": \"synthetic-lists\",\n  \"title\": \"Synthetic Python course\",\n  \"content\": \"Python lists are ordered mutable collections. Indexes start at zero. The append method adds an item at the end.\"\n}",
@@ -2362,7 +2362,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generation-jobs",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"request_key\": \"synthetic-test\",\n  \"exam\": {\n    \"candidate_id\": \"{{candidate_id}}\",\n    \"course_ids\": [\n      \"synthetic-test\"\n    ],\n    \"question_count\": 10,\n    \"difficulty\": \"hard\",\n    \"duration_minutes\": 30,\n    \"exam_type\": \"objective\",\n    \"coding_language\": \"python\",\n    \"focus\": \"\"\n  }\n}",
@@ -2411,7 +2411,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generation-jobs",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2446,7 +2446,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generation-jobs/batch",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"items\": [\n    {\n      \"request_key\": \"synthetic-test\",\n      \"exam\": {\n        \"candidate_id\": \"{{candidate_id}}\",\n        \"course_ids\": [\n          \"synthetic-test\"\n        ],\n        \"question_count\": 10,\n        \"difficulty\": \"hard\",\n        \"duration_minutes\": 30,\n        \"exam_type\": \"objective\",\n        \"coding_language\": \"python\",\n        \"focus\": \"\"\n      }\n    }\n  ]\n}",
@@ -2495,7 +2495,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/generation-jobs/{{job_id}}",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2530,7 +2530,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/default-policy",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2567,7 +2567,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/default-policy",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{{default_policy_document}}",
@@ -2621,7 +2621,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: attempts:issue. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"exam_id\": \"{{exam_id}}\",\n  \"candidate_name\": \"Synthetic test learner\",\n  \"privacy_notice_version\": \"synthetic-test-v1\",\n  \"lawful_basis_reference\": \"synthetic-endpoint-test\",\n  \"default_policy_version\": {{default_policy_version}}\n}",
@@ -2672,7 +2672,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}",
-            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: attempts:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -2972,7 +2972,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/courses/{{course_id}}/curriculum",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: curriculum:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -3008,7 +3008,7 @@
               }
             ],
             "url": "{{base_url}}/knowledge/courses/{{course_id}}/curriculum",
-            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: curriculum:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"course_title\": \"synthetic-test\",\n  \"modules\": [\n    {\n      \"module_id\": \"synthetic-test\",\n      \"title\": \"Synthetic Python course\",\n      \"lessons\": [\n        {\n          \"lesson_id\": \"synthetic-lists\",\n          \"title\": \"Synthetic Python course\"\n        }\n      ]\n    }\n  ],\n  \"review_below_percent\": 70,\n  \"minimum_questions\": 3,\n  \"expected_version\": {{curriculum_version}}\n}",
@@ -3058,7 +3058,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/performance",
-            "description": "Server-to-server result. Your platform must authenticate the learner and check candidate ownership before forwarding this answer-key-free report. Legacy exams without a snapshot remain unmapped.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+            "description": "Server-to-server result. Your platform must authenticate the learner and check candidate ownership before forwarding this answer-key-free report. Legacy exams without a snapshot remain unmapped.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: results:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
           },
           "event": [
             {
@@ -3094,7 +3094,7 @@
               }
             ],
             "url": "{{base_url}}/exam-attempts/{{attempt_id}}/grades",
-            "description": "Replace reviewed marks for answered theory/coding questions; never execute submitted code. Platform graders own rubric application. Changes are versioned; no proctoring score is read or modified.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "description": "Replace reviewed marks for answered theory/coding questions; never execute submitted code. Platform graders own rubric application. Changes are versioned; no proctoring score is read or modified.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: grades:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"expected_revision\": {{grade_revision}},\n  \"grades\": [\n    {\n      \"question_id\": \"synthetic-test\",\n      \"earned_points\": 1\n    }\n  ]\n}",
@@ -3124,6 +3124,245 @@
                   "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
                   "  const data = pm.response.json();",
                   "  if (data.grade_revision !== undefined) pm.environment.set('grade_revision', String(data.grade_revision));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "API Key Management",
+      "item": [
+        {
+          "name": "GET /api-keys/permissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api-keys/permissions",
+            "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET /api-keys",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api-keys",
+            "description": "Metadata only, including expired/revoked/retiring keys. Operator environment keys are not listed.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST /api-keys",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api-keys",
+            "description": "Return the new integration secret once. Caller cannot grant permissions or a lifetime beyond its own.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Reporting integration\",\n  \"permissions\": [\n    \"results:read\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get('allow_writes') !== 'true') pm.execution.skipRequest();",
+                  "if (pm.environment.get('allow_key_management') !== 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "  const metadata = data.key || data;",
+                  "  if (metadata.key_id) pm.environment.set('key_id', metadata.key_id);",
+                  "  if (metadata.version) pm.environment.set('key_version', String(metadata.version));",
+                  "  // api_key is returned once. Store it privately; do not overwrite the manager credential.",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST /api-keys/{key_id}/rotate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api-keys/{{key_id}}/rotate",
+            "description": "Create a replacement with the same permissions; old key expires after the overlap (0\u201386400 seconds). Only one rotation per key.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": {{key_version}},\n  \"overlap_seconds\": 300\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get('allow_writes') !== 'true') pm.execution.skipRequest();",
+                  "if (pm.environment.get('allow_key_management') !== 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "  const metadata = data.key || data;",
+                  "  if (metadata.key_id) pm.environment.set('key_id', metadata.key_id);",
+                  "  if (metadata.version) pm.environment.set('key_version', String(metadata.version));",
+                  "  // api_key is returned once. Store it privately; do not overwrite the manager credential.",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST /api-keys/{key_id}/revoke",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api-keys/{{key_id}}/revoke",
+            "description": "Permanently disable this managed key. Does not revoke independently issued candidate/camera credentials or child keys.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": {{key_version}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get('allow_writes') !== 'true') pm.execution.skipRequest();",
+                  "if (pm.environment.get('allow_key_management') !== 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful response', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300 && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "  const data = pm.response.json();",
+                  "  const metadata = data.key || data;",
+                  "  if (metadata.key_id) pm.environment.set('key_id', metadata.key_id);",
+                  "  if (metadata.version) pm.environment.set('key_version', String(metadata.version));",
+                  "  // api_key is returned once. Store it privately; do not overwrite the manager credential.",
                   "}"
                 ]
               }

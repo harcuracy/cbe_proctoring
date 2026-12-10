@@ -105,11 +105,16 @@ def main():
                     body = {'exam_id': '{{exam_id}}', 'candidate_name': 'Synthetic test learner',
                         'privacy_notice_version': 'synthetic-test-v1', 'lawful_basis_reference': 'synthetic-endpoint-test',
                         'default_policy_version': '{{default_policy_version}}'}
+                if path == '/api-keys' and method == 'post':
+                    body = {'name': 'Reporting integration', 'permissions': ['results:read']}
+                if path.startswith('/api-keys/') and method == 'post':
+                    body['expected_version'] = '{{key_version}}'
                 raw = json.dumps(body, indent=2)
                 # Postman replaces number placeholders before JSON parsing.
                 raw = raw.replace('"{{default_policy_version}}"', '{{default_policy_version}}')
                 raw = raw.replace('"{{curriculum_version}}"', '{{curriculum_version}}')
                 raw = raw.replace('"{{grade_revision}}"', '{{grade_revision}}')
+                raw = raw.replace('"{{key_version}}"', '{{key_version}}')
                 if path == '/exam-attempts/default-policy' and method == 'put':
                     raw = '{{default_policy_document}}'
                 if path == '/exams/validate-draft':
@@ -119,6 +124,8 @@ def main():
             pre = []
             if method != 'get':
                 pre += ["if (pm.environment.get('allow_writes') !== 'true') pm.execution.skipRequest();"]
+            if path.startswith('/api-keys') and method != 'get':
+                pre += ["if (pm.environment.get('allow_key_management') !== 'true') pm.execution.skipRequest();"]
             if path.endswith('/scoring-config') or (path == '/exam-attempts/default-policy' and method == 'put'):
                 if method != 'get':
                     pre += ["if (pm.environment.get('allow_settings_changes') !== 'true') pm.execution.skipRequest();"]
@@ -155,6 +162,11 @@ def main():
                 tests += ["  if (data.version) pm.environment.set('curriculum_version', String(data.version));"]
             if path.endswith('/performance') or path.endswith('/grades'):
                 tests += ["  if (data.grade_revision !== undefined) pm.environment.set('grade_revision', String(data.grade_revision));"]
+            if path.startswith('/api-keys') and method == 'post':
+                tests += ["  const metadata = data.key || data;",
+                          "  if (metadata.key_id) pm.environment.set('key_id', metadata.key_id);",
+                          "  if (metadata.version) pm.environment.set('key_version', String(metadata.version));",
+                          "  // api_key is returned once. Store it privately; do not overwrite the manager credential."]
             if path == '/exams/generate':
                 tests += ["  pm.environment.set('exam_draft', JSON.stringify(data));"]
             if path == '/sessions/{session_id}/events' and method == 'get':
@@ -173,6 +185,7 @@ def main():
         'job_id': '', 'client_id': '11111111-1111-4111-8111-111111111111', 'default_policy_version': '0',
         'pair_id': '', 'camera_token': '', 'camera_code': '', 'camera_challenge': '',
         'course_id': 'synthetic-python', 'curriculum_version': '0', 'grade_revision': '0',
+        'key_id': '', 'key_version': '1', 'allow_key_management': 'false',
         'camera_claim_id': '11111111-1111-4111-8111-111111111112',
         'default_policy_document': '', 'exam_draft': '', 'allow_writes': 'false', 'allow_settings_changes': 'false',
         'allow_delete': 'false', 'allow_ai_calls': 'false'}

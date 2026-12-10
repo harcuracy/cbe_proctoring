@@ -13,6 +13,25 @@ from app.data_models import CourseExamAttempt, ProctorEvent, ProctorSession, Pro
 
 
 class MigrationTests(unittest.TestCase):
+    def test_key_upgrade_preserves_v13_data_and_can_downgrade(self):
+        with tempfile.TemporaryDirectory(prefix="proctor-key-migration-") as directory:
+            engine = create_engine("sqlite:///" + (Path(directory) / "v13.db").as_posix())
+            with engine.begin() as connection:
+                connection.execute(text("CREATE TABLE preserved_data (value TEXT NOT NULL)"))
+                connection.execute(text("INSERT INTO preserved_data VALUES ('existing-data')"))
+                config = Config(str(SERVICE_DIR / "alembic.ini"))
+                config.attributes["connection"] = connection
+                command.stamp(config, "0013_learning_performance")
+                command.upgrade(config, "head")
+                columns = {item["name"] for item in inspect(connection).get_columns("managed_api_keys")}
+                self.assertTrue({"secret_hash", "permissions_json", "revoked_at", "expires_at", "version_id"} <= columns)
+                self.assertNotIn("api_key", columns)
+                self.assertEqual(connection.execute(text("SELECT value FROM preserved_data")).scalar(), "existing-data")
+                command.downgrade(config, "0013_learning_performance")
+                self.assertNotIn("managed_api_keys", inspect(connection).get_table_names())
+                self.assertEqual(connection.execute(text("SELECT COUNT(*) FROM preserved_data")).scalar(), 1)
+            engine.dispose()
+
     def test_learning_upgrade_adds_tables_preserves_attempts_and_can_downgrade(self):
         with tempfile.TemporaryDirectory(prefix="proctor-learning-migration-") as directory:
             engine = create_engine("sqlite:///" + (Path(directory) / "v12.db").as_posix())

@@ -10,7 +10,7 @@ Base URL: `https://dewv42evtpuvi.cloudfront.net`
    secret `ai-proctor-staging/runtime`. Keep it in your local/private Postman values.
    The exported files contain no credentials. Do not share an environment after
    adding credentials, session tokens, or private exam responses.
-4. Send individual requests in the workflow order below. All 80 documented HTTP
+4. Send individual requests in the workflow order below. All 85 documented HTTP
    operations are included, with example bodies generated from the API schema.
    Replace sample identifiers and fields with the test data required by each flow.
 
@@ -41,10 +41,17 @@ The collection also supports these explicit environment switches:
 | `allow_settings_changes` | Saving scoring/default-policy settings or course curricula; defaults to false |
 | `allow_ai_calls` | Hosted generation and PDF/text embedding requests; defaults to false |
 | `allow_delete` | Deleting the selected session; defaults to false |
+| `allow_key_management` | Creating, rotating or revoking managed API keys; also requires `allow_writes`, defaults to false |
 
 Disabled operations are skipped by the request's pre-request script. Reading
 settings is always available. Shared settings affect future activity, so use the
 isolated suite below to experiment with every setting without changing AWS rules.
+
+For managed integration keys, see [API_KEYS.md](API_KEYS.md). Key-management
+requests require a manager/operator credential in `api_key`. Successful writes
+save only `key_id` and `key_version` in Postman; the newly returned secret is not
+automatically substituted for your manager credential. Store that secret privately
+on the integration server. Never share a populated environment or saved responses.
 
 ### Exam generation and controlled attempts
 

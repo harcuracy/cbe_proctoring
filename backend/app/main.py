@@ -7,7 +7,7 @@ import uuid
 from alembic import command
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest, multiprocess
 from sqlalchemy import text
@@ -29,10 +29,12 @@ from app.evidence_storage import evidence_root
 from app.openapi_contract import install_openapi
 from app.curriculum import router as curriculum_router
 from app.performance_api import router as performance_router
+from app.api_key_api import router as api_key_router
+from app.api_permissions import api_key_permission_context
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = "0013_learning_performance"
+SCHEMA_VERSION = "0014_managed_api_keys"
 
 
 class ProbeTrustedHostMiddleware(TrustedHostMiddleware):
@@ -103,7 +105,7 @@ async def lifespan(app):
         manager.connections.clear()
 
 
-app = FastAPI(title="AI Exam Proctoring Service", version="3.3.0", lifespan=lifespan, docs_url=None if production() else "/docs", redoc_url=None if production() else "/redoc", openapi_url=None if production() else "/openapi.json")
+app = FastAPI(title="AI Exam Proctoring Service", version="3.3.0", lifespan=lifespan, dependencies=[Depends(api_key_permission_context)], docs_url=None if production() else "/docs", redoc_url=None if production() else "/redoc", openapi_url=None if production() else "/openapi.json")
 install_openapi(app)
 app.add_middleware(RuntimeMiddleware)
 app.add_middleware(ProbeTrustedHostMiddleware, allowed_hosts=[host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")])
@@ -119,6 +121,7 @@ app.include_router(generation_job_router)
 app.include_router(attempt_api.router)
 app.include_router(curriculum_router)
 app.include_router(performance_router)
+app.include_router(api_key_router)
 app.include_router(demo_exam_api.router)
 
 

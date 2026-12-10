@@ -1,7 +1,7 @@
 # Floor9 backend API handoff for frontend developers
 
 Updated 10 December 2026. Use this contract to build a replacement learner UI and
-administrator dashboard against the deployed backend. It covers all 80 HTTP
+administrator dashboard against the deployed backend. It covers all 85 HTTP
 operations in the exported OpenAPI schema, the operational metrics route, and
 both WebSocket feeds. Development-only routes are identified separately.
 
@@ -121,6 +121,10 @@ checks. Organization scope follows the admin key; client-supplied candidate IDs
 are not proof of identity. Send one appropriate credential type per request.
 OpenAPI defines `AdminApiKey`, `CandidateSessionToken` and `PairedCameraToken`
 security schemes. Swagger's **Authorize** dialog supplies the appropriate header.
+`AdminApiKey` accepts either an unrestricted operator environment key or a managed
+integration key. Each managed-key operation also requires its documented
+`x-required-permission` (or `*`). A key is for a server integration, not a website
+user login; your platform still checks learner ownership and staff roles.
 Alternative entries mean **either** credential is sufficient, not both. Select
 one appropriate credential per request; challenge headers remain separate.
 
@@ -129,7 +133,8 @@ one appropriate credential per request; challenge headers remain separate.
 1. The backend operator provisions a distinct private key for each organization
    in `PROCTOR_ADMIN_KEYS`; the default organization can use `PROCTOR_API_KEY`.
    The deployed service reads these from its private runtime configuration.
-   There is no public signup, administrator login or key-creation endpoint.
+   There is no public signup or administrator login. An authorized operator can
+   use `POST /api-keys` to create managed keys for individual integrations.
 2. Transfer the organization's admin key privately to the operator of your
    platform server and store it in that server's secret store. This key is not
    a Gemini/OpenAI key. Never put it in public build variables, browser storage,
@@ -285,6 +290,31 @@ reconcile saved attempt/review states, but must not replace the live candidate
 heartbeat, monitoring or answer-save loops. After closure, read the performance
 endpoint below. It marks objective/gap answers automatically; answered theory
 and coding questions remain pending until reviewed marks are supplied.
+
+## Managed API keys and scoped permissions
+
+Use a separate managed key for each integration server or development team.
+The organization operator uses its existing environment key to create them;
+managed key managers need `keys:manage` and cannot grant permissions or a lifetime
+beyond their own. These keys do not replace your website's user login or role checks.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api-keys/permissions` | Read supported permission names, descriptions and HTTP operations. |
+| POST | `/api-keys` | Create `{name, permissions, expires_at?}`. Returns 201 with `key` metadata and the raw `api_key` **once**. |
+| GET | `/api-keys` | List this organization's key metadata, including revoked/expired keys, with `limit`, `offset`, `has_more`. Never returns secrets or stored hashes. |
+| POST | `/api-keys/{key_id}/rotate` | Supply `{expected_version, overlap_seconds?}`. Returns a replacement secret once; the old key works for at most the overlap (default 300 seconds, maximum 86400). |
+| POST | `/api-keys/{key_id}/revoke` | Supply `{expected_version}` to permanently disable one managed key. Does not disable other integrations or independently issued candidate/camera tokens. |
+
+All five routes require `keys:manage` (or an unrestricted operator key). HTTP
+requests with expired/revoked/invalid keys return 401; a valid key missing the
+required permission returns 403. Every protected HTTP operation documents its
+managed-key requirement as `x-required-permission`. Managed keys fail closed if
+a future operation lacks a permission mapping. WebSocket monitoring requires
+`sessions:read`; `/metrics` requires `operations:read`.
+
+See [API_KEYS.md](API_KEYS.md) for payloads, example grants, safe handover,
+delegation, rotation, revocation and differences from website JWT authentication.
 
 ### Privacy references and launch decisions
 
@@ -691,7 +721,7 @@ These two feeds are additional to the HTTP inventory:
 | `/ws/sessions/{session_id}` | Candidate or Admin | Updates for one authorized session. |
 | `/ws/proctor` | Admin | Organization-wide proctor updates; relay through your platform server for admin dashboards. |
 
-Browser WebSockets cannot set arbitrary auth headers. Send the first JSON
+Candidate browser WebSockets cannot set arbitrary auth headers. Send the first JSON
 authentication message within five seconds of connection, then wait for
 `{"type":"authenticated"}`. Never put credentials in the WebSocket URL.
 
@@ -746,7 +776,8 @@ These four operations are present in the exported development schema but return
 - [OpenAPI schema](../../backend/openapi.json): all operations, security requirements, error contracts and available request/response schemas.
 - [Data handling](DATA_HANDLING.md): implementation behavior and outstanding product/policy decisions.
 - [Learning performance](LEARNING_PERFORMANCE.md): curriculum sync, marking, module reports and retake integration.
-- [Postman collection](floor9.postman_collection.json): all 80 documented HTTP operations and placeholder examples.
+- [API keys](API_KEYS.md): scoped integration access, one-time secrets, rotation and revocation.
+- [Postman collection](floor9.postman_collection.json): all 85 documented HTTP operations and placeholder examples.
 - [Postman environment](floor9.postman_environment.json): empty credential fields and opt-in write/AI/settings/delete switches.
 
 Postman examples are shapes to adapt; browser-generated SDP, real monitoring

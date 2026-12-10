@@ -9,10 +9,11 @@ from copy import deepcopy
 from fastapi.openapi.utils import get_openapi
 
 from app.request_limits import DEFAULT_FRAMES_PER_MINUTE, DEFAULT_REQUESTS_PER_MINUTE
+from app.api_permissions import permission_for
 
 SCHEMES = {
     "AdminApiKey": {"type": "apiKey", "in": "header", "name": "X-API-Key",
-        "description": "Private organization admin key provisioned by the service operator in PROCTOR_API_KEY/PROCTOR_ADMIN_KEYS. No public signup/key-issuance endpoint. Keep on your platform server; never use an OpenAI/Gemini key here or expose this key to candidates."},
+        "description": "Private organization API key: operator environment keys have unrestricted access; managed integration keys are created using POST /api-keys and require the operation's x-required-permission (or '*'). Keep on your platform server; never expose to candidates or use an OpenAI/Gemini credential here. No public signup/key issuance."},
     "CandidateSessionToken": {"type": "apiKey", "in": "header", "name": "X-Session-Token",
         "description": "Scoped secret returned by POST /exam-attempts (or standalone POST /sessions). Your server authenticates the learner, checks assignment ownership and delivers only that learner's token. Not a platform login token; never put in URLs."},
     "PairedCameraToken": {"type": "apiKey", "in": "header", "name": "X-Camera-Token",
@@ -35,7 +36,7 @@ EXEMPT = {"/", "/health/live", "/health/ready"}
 ERRORS = {
     "400": ("Empty, malformed or undecodable uploaded image. A proxy/host rejection can instead return plain text.", "Unable to decode camera frame"),
     "401": ("Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).", "Authentication required"),
-    "403": ("Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.", "Administrator access required"),
+    "403": ("Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.", "Credential does not permit this operation"),
     "404": ("Resource absent, outside the organization/session scope, deleted, or development route disabled. Cross-organization resources are hidden with 404.", "Resource not found"),
     "409": ("Stale version, conflicting write, invalid/reused challenge, expired pairing or an attempt/session state that does not allow this action. Refresh before retrying.", "Conflicting record; refresh state before retrying"),
     "413": ("Upload/request body exceeds configured size limits. Reduce size before retrying.", "Request body is too large"),
@@ -46,7 +47,7 @@ ERRORS = {
 }
 DESCRIPTION = """Headless exam generation, controlled attempts and reviewed proctoring.
 
-**Authentication:** the operator provisions a private organization AdminApiKey to your platform server. There is no platform-user login or public API-key issuance endpoint. Your server authenticates users and authorizes candidate assignments. It calls **POST /exam-attempts**, saves the returned IDs and securely delivers the CandidateSessionToken only to the assigned learner. Select one appropriate credential per request in Authorize; do not send all credentials together.
+**Authentication:** the operator provisions an organization bootstrap AdminApiKey; authorized key managers create separate integration keys through POST /api-keys, with named permissions, optional expiry, rotation and revocation. Managed keys require the operation's x-required-permission or '*'; operator environment keys remain unrestricted. There is no platform-user login or public API-key issuance. Your server authenticates users and authorizes candidate assignments. It calls **POST /exam-attempts**, saves the returned IDs and securely delivers the CandidateSessionToken only to the assigned learner. Select one appropriate credential per request in Authorize; do not send all credentials together.
 
 **Candidate flow:** create an attempt from a saved exam; perform camera/optional QR preflight; start; maintain heartbeats and fresh frame challenges/uploads; autosave answers; submit or handle server closure. Primary images may go directly from the browser with the candidate token. Different frontend origins require operator CORS configuration and an appropriate frontend connect-src policy. The admin key must never reach the candidate browser.
 
@@ -106,6 +107,11 @@ def build_openapi(app):
                 schemes = ["AdminApiKey"]
             operation["security"] = [{name: []} for name in schemes]
             operation["x-access"] = " or ".join(schemes) or "Public"
+            if "AdminApiKey" in schemes:
+                required = permission_for(method, path)
+                if required is None:
+                    raise RuntimeError(f"Missing API-key permission for {method.upper()} {path}")
+                operation["x-required-permission"] = required
             # Swagger Authorize supplies these headers; keep challenge headers as parameters.
             operation["parameters"] = [p for p in parameters if not (p.get("in") == "header" and p["name"].lower() in HEADER_SCHEMES)]
             for parameter in operation["parameters"]:
@@ -113,6 +119,8 @@ def build_openapi(app):
                     parameter["required"] = True
                     parameter["description"] = "Required single-use challenge. Request it before capturing this fresh image; expired/reused/missing challenges return 409."
             notes = ["Access: " + operation["x-access"] + ". Send only one appropriate credential."] if schemes else []
+            if "AdminApiKey" in schemes:
+                notes.append("Managed API key requires permission: " + operation["x-required-permission"] + ". Operator environment keys remain unrestricted. This does not change candidate/camera-token access.")
             if path == "/second-cameras/{pair_id}/claim":
                 operation["x-access"] = "QR claim code in request body"
                 notes.append("No header credential. Requires the unexpired QR code and stable random claim_id in the request body. The QR code is a secret, not a public invitation.")

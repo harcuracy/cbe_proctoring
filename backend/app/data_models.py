@@ -6,6 +6,23 @@ from sqlalchemy.orm import relationship
 from app.database import Base
 
 
+class ManagedApiKey(Base):
+    """Random integration credentials: only the digest, metadata and permissions persist."""
+    __tablename__ = "managed_api_keys"
+    id = Column(String(32), primary_key=True)
+    organization_id = Column(String(128), nullable=False, index=True)
+    name = Column(String(128), nullable=False)
+    secret_hash = Column(String(64), nullable=False, unique=True)
+    permissions_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    expires_at = Column(DateTime, nullable=True)
+    revoked_at = Column(DateTime, nullable=True)
+    rotated_from_id = Column(String(32), nullable=True)
+    rotated_to_id = Column(String(32), nullable=True)
+    version_id = Column(Integer, nullable=False, default=1)
+    __mapper_args__ = {"version_id_col": version_id}
+
+
 class OrganizationExamPolicy(Base):
     """Defaults for future attempts; issued attempts retain their own snapshot."""
     __tablename__ = "organization_exam_policies"

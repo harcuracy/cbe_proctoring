@@ -19,7 +19,7 @@ def credentials(session_id, api_key, token):
         session = db.get(ProctorSession, session_id) if session_id is not None else None
         if session_id is not None and session is None:
             raise HTTPException(404, "Session not found")
-        principal = authorize(session, api_key, token, admin=session_id is None)
+        principal = authorize(session, api_key, token, admin=session_id is None, permission="sessions:read")
         expires = session.token_expires_at if session is not None and principal.role == "candidate" else None
         return principal, expires
 

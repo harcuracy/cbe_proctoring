@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Exam Proctoring Service",
-    "description": "Headless exam generation, controlled attempts and reviewed proctoring.\n\n**Authentication:** the operator provisions a private organization AdminApiKey to your platform server. There is no platform-user login or public API-key issuance endpoint. Your server authenticates users and authorizes candidate assignments. It calls **POST /exam-attempts**, saves the returned IDs and securely delivers the CandidateSessionToken only to the assigned learner. Select one appropriate credential per request in Authorize; do not send all credentials together.\n\n**Candidate flow:** create an attempt from a saved exam; perform camera/optional QR preflight; start; maintain heartbeats and fresh frame challenges/uploads; autosave answers; submit or handle server closure. Primary images may go directly from the browser with the candidate token. Different frontend origins require operator CORS configuration and an appropriate frontend connect-src policy. The admin key must never reach the candidate browser.\n\n**Private answers:** generation/saved-assignment responses are server/admin data and include marking guides. Learner pages use candidate attempt responses, which exclude answer keys. Never forward a complete private generation response to a learner.\n\n**Learning results:** sync course/module/lesson metadata before generating knowledge-based exams. GET /exam-attempts/{attempt_id}/performance returns weighted academic marks and module/lesson recommendations after closure. Objective and fill-in-gap marks are automatic; answered theory/coding questions await platform-reviewed grades through PUT /exam-attempts/{attempt_id}/grades. These are private platform-server routes: authenticate the learner and check assignment ownership before forwarding the safe report. Proctoring points do not reduce academic marks. Legacy exams without frozen module mappings remain unmapped.\n\n**Updates:** no outbound webhooks. Poll generation-job status with backoff; session WebSockets provide monitoring updates, with HTTP state authoritative. Scheduled synchronization does not replace the live candidate heartbeat/frame loops. Performance reports are computed from saved answers and reviewed marks when requested; poll only while grading remains pending.\n\n**Data handling:** privacy_notice_version and lawful_basis_reference identify your actual approved documents; the API does not establish consent or legal approval. Camera-derived signals can produce proctoring points and configured attempt closure; academic marks are unchanged. Do not promise that camera data is never scored. Retention, optional identity enrollment, under-18 handling, employer access and optional hosted-AI disclosure require an agreed product/operating policy before live use.\n\nLimits below are implementation defaults, not a capacity guarantee or a declaration of this deployment's configured quota. Normal application errors use a detail string; 422 validation errors can use a detail array. Infrastructure/proxy errors may instead be HTML/text.\n",
+    "description": "Headless exam generation, controlled attempts and reviewed proctoring.\n\n**Authentication:** the operator provisions an organization bootstrap AdminApiKey; authorized key managers create separate integration keys through POST /api-keys, with named permissions, optional expiry, rotation and revocation. Managed keys require the operation's x-required-permission or '*'; operator environment keys remain unrestricted. There is no platform-user login or public API-key issuance. Your server authenticates users and authorizes candidate assignments. It calls **POST /exam-attempts**, saves the returned IDs and securely delivers the CandidateSessionToken only to the assigned learner. Select one appropriate credential per request in Authorize; do not send all credentials together.\n\n**Candidate flow:** create an attempt from a saved exam; perform camera/optional QR preflight; start; maintain heartbeats and fresh frame challenges/uploads; autosave answers; submit or handle server closure. Primary images may go directly from the browser with the candidate token. Different frontend origins require operator CORS configuration and an appropriate frontend connect-src policy. The admin key must never reach the candidate browser.\n\n**Private answers:** generation/saved-assignment responses are server/admin data and include marking guides. Learner pages use candidate attempt responses, which exclude answer keys. Never forward a complete private generation response to a learner.\n\n**Learning results:** sync course/module/lesson metadata before generating knowledge-based exams. GET /exam-attempts/{attempt_id}/performance returns weighted academic marks and module/lesson recommendations after closure. Objective and fill-in-gap marks are automatic; answered theory/coding questions await platform-reviewed grades through PUT /exam-attempts/{attempt_id}/grades. These are private platform-server routes: authenticate the learner and check assignment ownership before forwarding the safe report. Proctoring points do not reduce academic marks. Legacy exams without frozen module mappings remain unmapped.\n\n**Updates:** no outbound webhooks. Poll generation-job status with backoff; session WebSockets provide monitoring updates, with HTTP state authoritative. Scheduled synchronization does not replace the live candidate heartbeat/frame loops. Performance reports are computed from saved answers and reviewed marks when requested; poll only while grading remains pending.\n\n**Data handling:** privacy_notice_version and lawful_basis_reference identify your actual approved documents; the API does not establish consent or legal approval. Camera-derived signals can produce proctoring points and configured attempt closure; academic marks are unchanged. Do not promise that camera data is never scored. Retention, optional identity enrollment, under-18 handling, employer access and optional hosted-AI disclosure require an agreed product/operating policy before live use.\n\nLimits below are implementation defaults, not a capacity guarantee or a declaration of this deployment's configured quota. Normal application errors use a detail string; 422 validation errors can use a detail array. Infrastructure/proxy errors may instead be HTML/text.\n",
     "version": "3.3.0"
   },
   "paths": {
@@ -111,14 +111,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -243,6 +243,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "sessions:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -251,7 +252,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       },
       "get": {
         "tags": [
@@ -399,14 +400,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -503,6 +504,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "sessions:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -511,7 +513,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/scoring-config": {
@@ -609,14 +611,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -713,6 +715,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "policy:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -721,7 +724,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       },
       "put": {
         "tags": [
@@ -827,14 +830,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -959,6 +962,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "policy:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -967,7 +971,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/check-heartbeats": {
@@ -1083,14 +1087,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -1215,6 +1219,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "sessions:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -1223,7 +1228,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/scoring-config": {
@@ -1341,14 +1346,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -1494,6 +1499,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "policy:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -1502,7 +1508,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       },
       "get": {
         "tags": [
@@ -1608,14 +1614,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -1761,6 +1767,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "policy:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -1769,7 +1776,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}": {
@@ -1877,14 +1884,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -2033,6 +2040,7 @@
           }
         ],
         "x-access": "AdminApiKey or CandidateSessionToken",
+        "x-required-permission": "sessions:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -2041,7 +2049,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       },
       "delete": {
         "tags": [
@@ -2156,14 +2164,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -2309,6 +2317,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "sessions:delete",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -2317,7 +2326,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:delete. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/events": {
@@ -2452,14 +2461,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -2608,6 +2617,7 @@
           }
         ],
         "x-access": "AdminApiKey or CandidateSessionToken",
+        "x-required-permission": "sessions:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -2616,7 +2626,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/end": {
@@ -2724,14 +2734,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -2877,6 +2887,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "sessions:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -2885,7 +2896,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/enroll-face": {
@@ -3024,14 +3035,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -3198,6 +3209,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "identity:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -3206,7 +3218,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: identity:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/reset-identity": {
@@ -3324,14 +3336,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -3477,6 +3489,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "identity:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -3485,7 +3498,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: identity:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/rotate-token": {
@@ -3593,14 +3606,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -3746,6 +3759,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "sessions:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -3754,7 +3768,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/frame-challenge": {
@@ -3860,14 +3874,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -4016,6 +4030,7 @@
           }
         ],
         "x-access": "AdminApiKey or CandidateSessionToken",
+        "x-required-permission": "sessions:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -4024,7 +4039,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/events/{event_id}/snapshot": {
@@ -4142,14 +4157,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -4298,6 +4313,7 @@
           }
         ],
         "x-access": "AdminApiKey or CandidateSessionToken",
+        "x-required-permission": "evidence:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -4306,7 +4322,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/analyze-frame": {
@@ -4462,14 +4478,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -4639,6 +4655,7 @@
           }
         ],
         "x-access": "AdminApiKey or CandidateSessionToken",
+        "x-required-permission": "sessions:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -4653,7 +4670,7 @@
             "configuration": "FRAMES_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 120 per credential. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 120 per credential. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/violation": {
@@ -4771,14 +4788,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -4927,6 +4944,7 @@
           }
         ],
         "x-access": "AdminApiKey or CandidateSessionToken",
+        "x-required-permission": "sessions:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -4935,7 +4953,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/events/{event_id}": {
@@ -5062,14 +5080,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -5215,6 +5233,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "reviews:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -5223,7 +5242,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/manual-offense": {
@@ -5341,14 +5360,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -5494,6 +5513,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "reviews:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -5502,7 +5522,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/review": {
@@ -5620,14 +5640,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -5773,6 +5793,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "reviews:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -5781,7 +5802,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/audit": {
@@ -5910,14 +5931,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -6063,6 +6084,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "sessions:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -6071,7 +6093,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: sessions:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/exam-attempts/{attempt_id}/second-camera/pair": {
@@ -6438,14 +6460,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -6594,6 +6616,7 @@
           }
         ],
         "x-access": "CandidateSessionToken or AdminApiKey",
+        "x-required-permission": "attempts:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -6602,7 +6625,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: attempts:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/second-cameras/{pair_id}/claim": {
@@ -7787,14 +7810,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -7943,6 +7966,7 @@
           }
         ],
         "x-access": "CandidateSessionToken or AdminApiKey",
+        "x-required-permission": "evidence:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -7951,7 +7975,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: CandidateSessionToken or AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/exam-attempts/{attempt_id}/second-camera/confirm": {
@@ -9317,14 +9341,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -9421,6 +9445,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "operations:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -9429,7 +9454,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: operations:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/vlm-reviews": {
@@ -9565,14 +9590,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -9718,6 +9743,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "evidence:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -9726,7 +9752,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       },
       "post": {
         "tags": [
@@ -9832,14 +9858,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -9985,6 +10011,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "reviews:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -9993,7 +10020,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/vlm-reviews/{review_id}": {
@@ -10110,14 +10137,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -10263,6 +10290,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "evidence:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -10271,7 +10299,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/vlm-reviews/{review_id}/frames/{frame_index}": {
@@ -10398,14 +10426,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -10551,6 +10579,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "evidence:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -10559,7 +10588,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/visual-proposals": {
@@ -10695,14 +10724,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -10848,6 +10877,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "evidence:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -10856,7 +10886,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/visual-proposals/{proposal_id}/snapshot": {
@@ -10974,14 +11004,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -11127,6 +11157,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "evidence:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -11135,7 +11166,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: evidence:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/sessions/{session_id}/visual-proposals/{proposal_id}/review": {
@@ -11262,14 +11293,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -11415,6 +11446,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "reviews:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -11423,7 +11455,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: reviews:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/exams/generation-status": {
@@ -11519,14 +11551,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -11623,6 +11655,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:generate",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -11631,7 +11664,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/exams/validate-draft": {
@@ -11640,7 +11673,7 @@
           "AI Exam Generation"
         ],
         "summary": "Validate Draft",
-        "description": "Validate an edited local draft. No storage, provider call, or publication.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
+        "description": "Validate an edited local draft. No storage, provider call, or publication.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser.",
         "operationId": "validate_draft_exams_validate_draft_post",
         "parameters": [],
         "requestBody": {
@@ -11740,14 +11773,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -11872,6 +11905,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:generate",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -11987,14 +12021,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -12140,6 +12174,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:generate",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -12153,7 +12188,7 @@
             "limit": 5
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:stateless_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:stateless_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser."
       }
     },
     "/knowledge/status": {
@@ -12249,14 +12284,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -12353,6 +12388,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "knowledge:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -12361,7 +12397,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/knowledge/connection-check": {
@@ -12457,14 +12493,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -12589,6 +12625,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "knowledge:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -12597,7 +12634,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/knowledge/question-index/initialize": {
@@ -12606,7 +12643,7 @@
           "Course Knowledge"
         ],
         "summary": "Initialize Question Index",
-        "description": "Provision the separate used-question index and repair this tenant's mirror.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "description": "Provision the separate used-question index and repair this tenant's mirror.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
         "operationId": "initialize_question_index_knowledge_question_index_initialize_post",
         "parameters": [],
         "responses": {
@@ -12694,14 +12731,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -12847,6 +12884,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "knowledge:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -12863,7 +12901,7 @@
           "Course Knowledge"
         ],
         "summary": "Save Progress",
-        "description": "Call only from your trusted LMS after verifying enrollment and studied lessons.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "description": "Call only from your trusted LMS after verifying enrollment and studied lessons.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
         "operationId": "save_progress_knowledge_learners__candidate_id__progress_put",
         "parameters": [
           {
@@ -12973,14 +13011,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -13126,6 +13164,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "knowledge:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -13239,14 +13278,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -13392,6 +13431,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "knowledge:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -13400,7 +13440,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/knowledge/generate-exam": {
@@ -13508,14 +13548,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -13661,6 +13701,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:generate",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -13674,7 +13715,7 @@
             "limit": 5
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:knowledge_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 5 per organization:knowledge_generation. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser."
       }
     },
     "/knowledge/exams/{exam_id}": {
@@ -13780,14 +13821,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -13933,6 +13974,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -13941,7 +13983,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.\n\nPRIVATE MARKING DATA: response can contain answer_key, expected answers, rubrics or source excerpts. Keep server-side or in an authorized admin interface; never forward the whole response to a candidate browser."
       }
     },
     "/knowledge/exams": {
@@ -14077,14 +14119,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -14181,6 +14223,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -14189,7 +14232,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/knowledge/pdf": {
@@ -14316,14 +14359,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -14490,6 +14533,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "knowledge:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -14503,7 +14547,7 @@
             "limit": 2
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 2 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 2 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/knowledge/lessons": {
@@ -14512,7 +14556,7 @@
           "Course Knowledge"
         ],
         "summary": "Sync Lesson",
-        "description": "Index plain text from a trusted learning platform, replacing this lesson's previous sources.\n\nIdentical retries use stable point IDs. Publish the full current lesson and wait\nfor success before requesting an exam. This does not mark any learner complete.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 20 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "description": "Index plain text from a trusted learning platform, replacing this lesson's previous sources.\n\nIdentical retries use stable point IDs. Publish the full current lesson and wait\nfor success before requesting an exam. This does not mark any learner complete.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: knowledge:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip; 20 per organization. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
         "operationId": "sync_lesson_knowledge_lessons_put",
         "parameters": [],
         "requestBody": {
@@ -14612,14 +14656,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -14765,6 +14809,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "knowledge:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -14885,14 +14930,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -15017,6 +15062,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:generate",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -15025,7 +15071,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       },
       "get": {
         "tags": [
@@ -15145,14 +15191,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -15249,6 +15295,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:generate",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -15257,7 +15304,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/knowledge/generation-jobs/batch": {
@@ -15365,14 +15412,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -15497,6 +15544,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:generate",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -15505,7 +15553,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/knowledge/generation-jobs/{job_id}": {
@@ -15613,14 +15661,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -15766,6 +15814,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "exams:generate",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -15774,7 +15823,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: exams:generate. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/exam-attempts/default-policy": {
@@ -15872,14 +15921,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -15976,6 +16025,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "policy:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -15984,7 +16034,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       },
       "put": {
         "tags": [
@@ -16090,14 +16140,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -16222,6 +16272,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "policy:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -16230,7 +16281,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: policy:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/exam-attempts": {
@@ -16346,14 +16397,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -16478,6 +16529,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "attempts:issue",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -16486,7 +16538,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: attempts:issue. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/exam-attempts/{attempt_id}": {
@@ -16594,14 +16646,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -16750,6 +16802,7 @@
           }
         ],
         "x-access": "AdminApiKey or CandidateSessionToken",
+        "x-required-permission": "attempts:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -16758,7 +16811,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey or CandidateSessionToken. Send only one appropriate credential.\n\nManaged API key requires permission: attempts:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/exam-attempts/{attempt_id}/start": {
@@ -18161,14 +18214,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -18314,6 +18367,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "curriculum:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -18322,7 +18376,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: curriculum:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       },
       "put": {
         "tags": [
@@ -18440,14 +18494,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -18593,6 +18647,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "curriculum:write",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -18601,7 +18656,7 @@
             "configuration": "REQUESTS_PER_MINUTE"
           }
         ],
-        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: curriculum:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
       }
     },
     "/exam-attempts/{attempt_id}/performance": {
@@ -18610,7 +18665,7 @@
           "Learning Performance"
         ],
         "summary": "Get Performance",
-        "description": "Server-to-server result. Your platform must authenticate the learner and check candidate ownership before forwarding this answer-key-free report. Legacy exams without a snapshot remain unmapped.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "description": "Server-to-server result. Your platform must authenticate the learner and check candidate ownership before forwarding this answer-key-free report. Legacy exams without a snapshot remain unmapped.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: results:read. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
         "operationId": "get_performance_exam_attempts__attempt_id__performance_get",
         "parameters": [
           {
@@ -18710,14 +18765,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -18863,6 +18918,7 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "results:read",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -18879,7 +18935,7 @@
           "Learning Performance"
         ],
         "summary": "Put Grades",
-        "description": "Replace reviewed marks for answered theory/coding questions; never execute submitted code. Platform graders own rubric application. Changes are versioned; no proctoring score is read or modified.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "description": "Replace reviewed marks for answered theory/coding questions; never execute submitted code. Platform graders own rubric application. Changes are versioned; no proctoring score is read or modified.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: grades:write. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
         "operationId": "put_grades_exam_attempts__attempt_id__grades_put",
         "parameters": [
           {
@@ -18989,14 +19045,14 @@
             }
           },
           "403": {
-            "description": "Authenticated candidate lacks admin access, feature is disabled, or requested courses are outside the learner's authorized scope.",
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 },
                 "example": {
-                  "detail": "Administrator access required"
+                  "detail": "Credential does not permit this operation"
                 }
               }
             },
@@ -19142,6 +19198,1261 @@
           }
         ],
         "x-access": "AdminApiKey",
+        "x-required-permission": "grades:write",
+        "x-rate-limits": [
+          {
+            "scope": "observed_client_ip",
+            "window_seconds": 60,
+            "default_limit": 600,
+            "configuration": "REQUESTS_PER_MINUTE"
+          }
+        ]
+      }
+    },
+    "/api-keys/permissions": {
+      "get": {
+        "tags": [
+          "API Key Management"
+        ],
+        "summary": "Permission Catalog",
+        "operationId": "permission_catalog_api_keys_permissions_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionList"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or rule value. detail is either a validation-error array or a human-readable string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "candidate_name"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  },
+                  "rule": {
+                    "value": {
+                      "detail": "Request does not satisfy the exam rules"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Authentication required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Credential does not permit this operation"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload/request body exceeds configured size limits. Reduce size before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request body is too large"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request/frame/feature limit or generation queue capacity reached. Respect Retry-After when supplied; otherwise back off. Limits are shared across replicas with Redis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request rate limit exceeded"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "A required dependency is unavailable"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "x-access": "AdminApiKey",
+        "x-required-permission": "keys:manage",
+        "x-rate-limits": [
+          {
+            "scope": "observed_client_ip",
+            "window_seconds": 60,
+            "default_limit": 600,
+            "configuration": "REQUESTS_PER_MINUTE"
+          }
+        ],
+        "description": "Access: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator."
+      }
+    },
+    "/api-keys": {
+      "get": {
+        "tags": [
+          "API Key Management"
+        ],
+        "summary": "List Keys",
+        "description": "Metadata only, including expired/revoked/retiring keys. Operator environment keys are not listed.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "operationId": "list_keys_api_keys_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyList"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or rule value. detail is either a validation-error array or a human-readable string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "candidate_name"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  },
+                  "rule": {
+                    "value": {
+                      "detail": "Request does not satisfy the exam rules"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Authentication required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Credential does not permit this operation"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload/request body exceeds configured size limits. Reduce size before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request body is too large"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request/frame/feature limit or generation queue capacity reached. Respect Retry-After when supplied; otherwise back off. Limits are shared across replicas with Redis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request rate limit exceeded"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "A required dependency is unavailable"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "x-access": "AdminApiKey",
+        "x-required-permission": "keys:manage",
+        "x-rate-limits": [
+          {
+            "scope": "observed_client_ip",
+            "window_seconds": 60,
+            "default_limit": 600,
+            "configuration": "REQUESTS_PER_MINUTE"
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "API Key Management"
+        ],
+        "summary": "Create Key",
+        "description": "Return the new integration secret once. Caller cannot grant permissions or a lifetime beyond its own.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "operationId": "create_key_api_keys_post",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyIssued"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or rule value. detail is either a validation-error array or a human-readable string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "candidate_name"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  },
+                  "rule": {
+                    "value": {
+                      "detail": "Request does not satisfy the exam rules"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Authentication required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Credential does not permit this operation"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, conflicting write, invalid/reused challenge, expired pairing or an attempt/session state that does not allow this action. Refresh before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Conflicting record; refresh state before retrying"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload/request body exceeds configured size limits. Reduce size before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request body is too large"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request/frame/feature limit or generation queue capacity reached. Respect Retry-After when supplied; otherwise back off. Limits are shared across replicas with Redis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request rate limit exceeded"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "A required dependency is unavailable"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "x-access": "AdminApiKey",
+        "x-required-permission": "keys:manage",
+        "x-rate-limits": [
+          {
+            "scope": "observed_client_ip",
+            "window_seconds": 60,
+            "default_limit": 600,
+            "configuration": "REQUESTS_PER_MINUTE"
+          }
+        ]
+      }
+    },
+    "/api-keys/{key_id}/rotate": {
+      "post": {
+        "tags": [
+          "API Key Management"
+        ],
+        "summary": "Rotate Key",
+        "description": "Create a replacement with the same permissions; old key expires after the overlap (0\u201386400 seconds). Only one rotation per key.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "operationId": "rotate_key_api_keys__key_id__rotate_post",
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyRotation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyRotated"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or rule value. detail is either a validation-error array or a human-readable string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "candidate_name"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  },
+                  "rule": {
+                    "value": {
+                      "detail": "Request does not satisfy the exam rules"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Authentication required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Credential does not permit this operation"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource absent, outside the organization/session scope, deleted, or development route disabled. Cross-organization resources are hidden with 404.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Resource not found"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, conflicting write, invalid/reused challenge, expired pairing or an attempt/session state that does not allow this action. Refresh before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Conflicting record; refresh state before retrying"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload/request body exceeds configured size limits. Reduce size before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request body is too large"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request/frame/feature limit or generation queue capacity reached. Respect Retry-After when supplied; otherwise back off. Limits are shared across replicas with Redis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request rate limit exceeded"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "A required dependency is unavailable"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "x-access": "AdminApiKey",
+        "x-required-permission": "keys:manage",
+        "x-rate-limits": [
+          {
+            "scope": "observed_client_ip",
+            "window_seconds": 60,
+            "default_limit": 600,
+            "configuration": "REQUESTS_PER_MINUTE"
+          }
+        ]
+      }
+    },
+    "/api-keys/{key_id}/revoke": {
+      "post": {
+        "tags": [
+          "API Key Management"
+        ],
+        "summary": "Revoke Key",
+        "description": "Permanently disable this managed key. Does not revoke independently issued candidate/camera credentials or child keys.\n\nAccess: AdminApiKey. Send only one appropriate credential.\n\nManaged API key requires permission: keys:manage. Operator environment keys remain unrestricted. This does not change candidate/camera-token access.\n\nRate limits (60-second fixed windows; configurable entries show defaults): 600 per observed_client_ip. Observed IP can aggregate users behind proxies; confirm deployment settings with the operator.",
+        "operationId": "revoke_key_api_keys__key_id__revoke_post",
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMetadata"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or rule value. detail is either a validation-error array or a human-readable string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "value": {
+                      "detail": [
+                        {
+                          "loc": [
+                            "body",
+                            "candidate_name"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ]
+                    }
+                  },
+                  "rule": {
+                    "value": {
+                      "detail": "Request does not satisfy the exam rules"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked credential (or invalid/expired QR claim code).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Authentication required"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Valid managed key lacks the required permission, candidate lacks admin access, delegation exceeds the caller's grant, feature is disabled, or requested courses are outside authorized scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Credential does not permit this operation"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource absent, outside the organization/session scope, deleted, or development route disabled. Cross-organization resources are hidden with 404.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Resource not found"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, conflicting write, invalid/reused challenge, expired pairing or an attempt/session state that does not allow this action. Refresh before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Conflicting record; refresh state before retrying"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload/request body exceeds configured size limits. Reduce size before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request body is too large"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request/frame/feature limit or generation queue capacity reached. Respect Retry-After when supplied; otherwise back off. Limits are shared across replicas with Redis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "Request rate limit exceeded"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Startup, database/Redis/storage/provider failure or unavailable inference capacity. Retry only when appropriate, honoring Retry-After when present.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "detail": "A required dependency is unavailable"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Optional delay in seconds. When absent, use bounded backoff and inspect state before retrying writes.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request identifier on normal application responses; include in support reports without credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
+        "x-access": "AdminApiKey",
+        "x-required-permission": "keys:manage",
         "x-rate-limits": [
           {
             "scope": "observed_client_ip",
@@ -22936,6 +24247,248 @@
         ],
         "title": "JobRequest"
       },
+      "KeyCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 21,
+            "minItems": 1,
+            "title": "Permissions"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "permissions"
+        ],
+        "title": "KeyCreate"
+      },
+      "KeyIssued": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/KeyMetadata"
+          },
+          "api_key": {
+            "type": "string",
+            "format": "password",
+            "title": "Api Key",
+            "description": "Secret returned only in this creation/rotation response. Store on your integration server. Cannot be retrieved later."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "api_key"
+        ],
+        "title": "KeyIssued"
+      },
+      "KeyList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KeyMetadata"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "has_more",
+          "offset"
+        ],
+        "title": "KeyList"
+      },
+      "KeyMetadata": {
+        "properties": {
+          "key_id": {
+            "type": "string",
+            "title": "Key Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retiring",
+              "expired",
+              "revoked"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "rotated_from_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotated From Id"
+          },
+          "rotated_to_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotated To Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key_id",
+          "name",
+          "permissions",
+          "version",
+          "status",
+          "created_at",
+          "expires_at",
+          "revoked_at",
+          "rotated_from_id",
+          "rotated_to_id"
+        ],
+        "title": "KeyMetadata"
+      },
+      "KeyRotated": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/KeyMetadata"
+          },
+          "api_key": {
+            "type": "string",
+            "format": "password",
+            "title": "Api Key",
+            "description": "Secret returned only in this creation/rotation response. Store on your integration server. Cannot be retrieved later."
+          },
+          "previous_key": {
+            "$ref": "#/components/schemas/KeyMetadata"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "api_key",
+          "previous_key"
+        ],
+        "title": "KeyRotated"
+      },
+      "KeyRotation": {
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Expected Version"
+          },
+          "overlap_seconds": {
+            "type": "integer",
+            "maximum": 86400,
+            "minimum": 0,
+            "title": "Overlap Seconds",
+            "default": 300
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_version"
+        ],
+        "title": "KeyRotation"
+      },
+      "KeyVersion": {
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Expected Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_version"
+        ],
+        "title": "KeyVersion"
+      },
       "KnowledgeExamRequest": {
         "properties": {
           "candidate_id": {
@@ -23505,6 +25058,74 @@
           "recommendations"
         ],
         "title": "PerformanceReport"
+      },
+      "PermissionDescription": {
+        "properties": {
+          "permission": {
+            "type": "string",
+            "title": "Permission"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionOperation"
+            },
+            "type": "array",
+            "title": "Operations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "permission",
+          "description",
+          "operations"
+        ],
+        "title": "PermissionDescription"
+      },
+      "PermissionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionDescription"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "unrestricted_permission": {
+            "type": "string",
+            "title": "Unrestricted Permission",
+            "default": "*"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PermissionList"
+      },
+      "PermissionOperation": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "method",
+          "path"
+        ],
+        "title": "PermissionOperation"
       },
       "ProposalReviewRequest": {
         "properties": {
@@ -25989,7 +27610,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-API-Key",
-        "description": "Private organization admin key provisioned by the service operator in PROCTOR_API_KEY/PROCTOR_ADMIN_KEYS. No public signup/key-issuance endpoint. Keep on your platform server; never use an OpenAI/Gemini key here or expose this key to candidates."
+        "description": "Private organization API key: operator environment keys have unrestricted access; managed integration keys are created using POST /api-keys and require the operation's x-required-permission (or '*'). Keep on your platform server; never expose to candidates or use an OpenAI/Gemini credential here. No public signup/key issuance."
       },
       "CandidateSessionToken": {
         "type": "apiKey",

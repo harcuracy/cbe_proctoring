@@ -41,6 +41,11 @@ class ConnectionManager:
             if principal.organization_id != message["organization_id"] or (sid is not None and sid != message["session_id"]):
                 return
             try:
+                from app.access_control import managed_key_active
+                if principal.key_id is not None and not await asyncio.to_thread(managed_key_active, principal):
+                    await asyncio.wait_for(ws.close(code=1008), 2)
+                    self.disconnect(ws)
+                    return
                 if (expires and expires <= datetime.utcnow()) or (message.get("revoked") and principal.role == "candidate" and sid == message["session_id"]):
                     await asyncio.wait_for(ws.close(code=1008), 2)
                     self.disconnect(ws)
