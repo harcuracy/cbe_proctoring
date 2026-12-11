@@ -13,6 +13,24 @@ from app.data_models import CourseExamAttempt, ProctorEvent, ProctorSession, Pro
 
 
 class MigrationTests(unittest.TestCase):
+    def test_tenant_upgrade_preserves_v14_data_and_can_downgrade(self):
+        with tempfile.TemporaryDirectory(prefix="proctor-tenant-migration-") as directory:
+            engine = create_engine("sqlite:///" + (Path(directory) / "v14.db").as_posix())
+            with engine.begin() as connection:
+                connection.execute(text("CREATE TABLE preserved_keys (id TEXT PRIMARY KEY)"))
+                connection.execute(text("INSERT INTO preserved_keys VALUES ('existing-key')"))
+                config = Config(str(SERVICE_DIR / "alembic.ini"))
+                config.attributes["connection"] = connection
+                command.stamp(config, "0014_managed_api_keys")
+                command.upgrade(config, "head")
+                columns = {item["name"] for item in inspect(connection).get_columns("tenants")}
+                self.assertTrue({"id", "parent_organization_id", "slug", "name", "suspended_at", "version_id"} <= columns)
+                self.assertEqual(connection.execute(text("SELECT id FROM preserved_keys")).scalar(), "existing-key")
+                command.downgrade(config, "0014_managed_api_keys")
+                self.assertNotIn("tenants", inspect(connection).get_table_names())
+                self.assertEqual(connection.execute(text("SELECT COUNT(*) FROM preserved_keys")).scalar(), 1)
+            engine.dispose()
+
     def test_key_upgrade_preserves_v13_data_and_can_downgrade(self):
         with tempfile.TemporaryDirectory(prefix="proctor-key-migration-") as directory:
             engine = create_engine("sqlite:///" + (Path(directory) / "v13.db").as_posix())

@@ -38,7 +38,7 @@ class Principal:
 def managed_principal(api_key, permission):
     from app.api_permissions import current_permission
     from app.database import SessionLocal
-    from app.data_models import ManagedApiKey
+    from app.data_models import ManagedApiKey, Tenant
     match = re.fullmatch(r"f9k_([a-f0-9]{32})_([A-Za-z0-9_-]{43})", api_key)
     if not match:
         raise HTTPException(401, "Invalid API key")
@@ -47,6 +47,9 @@ def managed_principal(api_key, permission):
         if (row is None or row.revoked_at is not None
                 or (row.expires_at is not None and row.expires_at <= datetime.utcnow())
                 or not secrets.compare_digest(digest(api_key), row.secret_hash)):
+            raise HTTPException(401, "Invalid API key")
+        tenant = db.get(Tenant, row.organization_id)
+        if tenant is not None and tenant.suspended_at is not None:
             raise HTTPException(401, "Invalid API key")
         required = permission or current_permission.get()
         permissions = frozenset(json.loads(row.permissions_json))
@@ -60,11 +63,14 @@ def managed_key_active(principal):
     if principal.key_id is None:
         return True
     from app.database import SessionLocal
-    from app.data_models import ManagedApiKey
+    from app.data_models import ManagedApiKey, Tenant
     with SessionLocal() as db:
         row = db.get(ManagedApiKey, principal.key_id)
-        return (row is not None and row.organization_id == principal.organization_id and row.revoked_at is None
-                and (row.expires_at is None or row.expires_at > datetime.utcnow()))
+        if (row is None or row.organization_id != principal.organization_id or row.revoked_at is not None
+                or (row.expires_at is not None and row.expires_at <= datetime.utcnow())):
+            return False
+        tenant = db.get(Tenant, principal.organization_id)
+        return tenant is None or tenant.suspended_at is None
 
 
 def authorize(session, api_key: str | None, token: str | None, *, admin: bool = False, permission: str | None = None) -> Principal:

@@ -1,6 +1,7 @@
 """Bounded requests, shared rate limits, and operational metrics."""
 import asyncio
 import hashlib
+import logging
 import os
 import threading
 import time
@@ -20,6 +21,8 @@ _buckets = {}
 _lock = threading.Lock()
 DEFAULT_REQUESTS_PER_MINUTE = 600
 DEFAULT_FRAMES_PER_MINUTE = 120
+access_logger = logging.getLogger("proctor.access")
+access_logger.setLevel(logging.INFO)
 
 
 def redis_client():
@@ -109,6 +112,12 @@ class RuntimeMiddleware:
         except RedisError:
             await JSONResponse({"detail": "Request limiter unavailable"}, 503)(scope, receive, wrapped_send)
         finally:
+            elapsed = time.monotonic() - started
             route = getattr(scope.get("route"), "path", "unmatched")
             REQUESTS.labels(scope["method"], route, str(status)).inc()
-            LATENCY.labels(scope["method"], route).observe(time.monotonic() - started)
+            LATENCY.labels(scope["method"], route).observe(elapsed)
+            if route not in ("/health/live", "/health/ready") or status >= 400:
+                access_logger.info(
+                    "request_id=%s method=%s route=%s status=%s duration_ms=%.1f",
+                    request_id, scope["method"], route, status, elapsed * 1000,
+                )

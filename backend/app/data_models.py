@@ -6,6 +6,20 @@ from sqlalchemy.orm import relationship
 from app.database import Base
 
 
+class Tenant(Base):
+    """Provisioned isolated tenant; its id is the organization_id scoping all tenant records."""
+    __tablename__ = "tenants"
+    __table_args__ = (UniqueConstraint("parent_organization_id", "slug", name="uq_tenant_parent_slug"),)
+    id = Column(String(128), primary_key=True)
+    parent_organization_id = Column(String(128), nullable=False, index=True)
+    slug = Column(String(64), nullable=False)
+    name = Column(String(128), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    suspended_at = Column(DateTime, nullable=True)
+    version_id = Column(Integer, nullable=False, default=1)
+    __mapper_args__ = {"version_id_col": version_id}
+
+
 class ManagedApiKey(Base):
     """Random integration credentials: only the digest, metadata and permissions persist."""
     __tablename__ = "managed_api_keys"

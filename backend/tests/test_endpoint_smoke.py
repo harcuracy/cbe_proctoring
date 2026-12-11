@@ -81,6 +81,26 @@ class EndpointSmokeTests(ServiceCase):
         with patch("app.main.production", return_value=True):
             self.assertEqual(self.client.get("/scalar").status_code, 404)
 
+    def test_access_logger_records_safe_route_metadata_without_credentials(self):
+        session = self.create()
+        token = session["session_token"]
+        with self.assertLogs("proctor.access", level="INFO") as captured:
+            response = self.client.get(
+                f"/sessions/{session['session_id']}?secret=do-not-log",
+                headers=self.token(session),
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+        joined = "\n".join(captured.output)
+        self.assertIn("method=GET", joined)
+        self.assertIn("route=/sessions/{session_id}", joined)
+        self.assertIn("status=200", joined)
+        self.assertIn("request_id=", joined)
+        self.assertIn("duration_ms=", joined)
+        self.assertNotIn(token, joined)
+        self.assertNotIn("do-not-log", joined)
+        with self.assertNoLogs("proctor.access", level="INFO"):
+            self.assertEqual(self.client.get("/health/ready").status_code, 200)
+
     def test_session_config_events_and_original_evidence(self):
         session = self.create()
         path, auth = f"/sessions/{session['session_id']}", self.token(session)

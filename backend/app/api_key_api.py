@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api-keys", tags=["API Key Management"])
 
 class KeyCreate(StrictModel):
     name: Annotated[str, Field(min_length=1, max_length=128)]
-    permissions: Annotated[list[str], Field(min_length=1, max_length=21)]
+    permissions: Annotated[list[str], Field(min_length=1, max_length=32)]
     expires_at: Annotated[datetime, Field(strict=False)] | None = None
 
     @field_validator("expires_at")

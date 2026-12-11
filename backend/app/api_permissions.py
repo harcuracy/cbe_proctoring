@@ -29,7 +29,9 @@ PERMISSIONS = {
     "evidence:read": "Read camera/evidence images and private visual-review records.",
     "reviews:write": "Request hosted visual reviews and accept/reject proctoring observations.",
     "operations:read": "Read operator status and operational metrics.",
+    "tenants:manage": "Create, list, suspend, reactivate and issue bootstrap admin keys for isolated child tenants.",
 }
+TENANT_PERMISSIONS = tuple(sorted(name for name in PERMISSIONS if name != "tenants:manage"))
 
 ROUTES = {}
 
@@ -71,6 +73,8 @@ register("evidence:read", "GET /exam-attempts/{attempt_id}/second-camera/frame",
 register("reviews:write", "POST /sessions/{session_id}/vlm-reviews", "POST /sessions/{session_id}/visual-proposals/{proposal_id}/review",
          "PATCH /sessions/{session_id}/events/{event_id}", "POST /sessions/{session_id}/manual-offense", "POST /sessions/{session_id}/review")
 register("operations:read", "GET /metrics", "GET /vlm/status")
+register("tenants:manage", "GET /tenants", "POST /tenants", "GET /tenants/{tenant_id}",
+         "POST /tenants/{tenant_id}/keys", "POST /tenants/{tenant_id}/suspend", "POST /tenants/{tenant_id}/activate")
 
 
 def permission_for(method, path):

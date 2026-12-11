@@ -30,6 +30,7 @@ from app.openapi_contract import install_openapi
 from app.curriculum import router as curriculum_router
 from app.performance_api import router as performance_router
 from app.api_key_api import router as api_key_router
+from app.tenant_api import router as tenant_router
 from app.api_permissions import api_key_permission_context
 
 try:
@@ -40,7 +41,7 @@ except ImportError:
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = "0014_managed_api_keys"
+SCHEMA_VERSION = "0015_tenants"
 
 
 class ProbeTrustedHostMiddleware(TrustedHostMiddleware):
@@ -128,6 +129,7 @@ app.include_router(attempt_api.router)
 app.include_router(curriculum_router)
 app.include_router(performance_router)
 app.include_router(api_key_router)
+app.include_router(tenant_router)
 app.include_router(demo_exam_api.router)
 
 

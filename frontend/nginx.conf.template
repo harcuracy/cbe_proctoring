@@ -18,7 +18,7 @@ server {
     add_header Permissions-Policy "camera=(self), microphone=(self)" always;
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'" always;
 
-    location ~ ^/(api-keys|second-cameras|exam-attempts|knowledge|exams|sessions|health|vlm|ws|capabilities)(/|$) {
+    location ~ ^/(api-keys|tenants|second-cameras|exam-attempts|knowledge|exams|sessions|health|vlm|ws|capabilities)(/|$) {
         proxy_pass http://${BACKEND_UPSTREAM};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
