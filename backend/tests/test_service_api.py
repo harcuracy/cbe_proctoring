@@ -96,3 +96,57 @@ class ApiWalkthroughTests(ServiceCase):
         self.assertEqual(review.status_code, 200)
         self.assertTrue(review.json()["terminate_exam"])
         self.assertEqual(self.client.post(path + "/review", headers=self.admin, json={"decision": "reopen", "reason": "Approved accommodation after review"}).json()["status"], "active")
+
+    def test_analyze_frame_pipelines_single_use_next_challenge(self):
+        import json
+        from app.models.data_models import OutboxMessage
+        from app.core.database import SessionLocal
+
+        session = self.create()
+        path = f"/sessions/{session['session_id']}"
+        auth = self.token(session)
+        _, frame = cv2.imencode(".jpg", np.zeros((480, 640, 3), dtype=np.uint8))
+        upload = {"frame": ("dark.jpg", frame.tobytes(), "image/jpeg")}
+
+        first_challenge = self.client.post(path + "/frame-challenge", headers=auth).json()["challenge"]
+        first = self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": first_challenge}, files=upload)
+        self.assertEqual(first.status_code, 200, first.text)
+        body1 = first.json()
+        next_challenge = body1["next_frame_challenge"]
+        self.assertTrue(next_challenge)
+        self.assertTrue(body1["next_frame_challenge_expires_at"])
+        self.assertNotEqual(next_challenge, first_challenge)
+
+        # Consumed initial challenge cannot be replayed.
+        self.assertEqual(
+            self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": first_challenge}, files=upload).status_code,
+            409,
+        )
+
+        # Second frame uses pipelined challenge without an extra /frame-challenge call.
+        second = self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": next_challenge}, files=upload)
+        self.assertEqual(second.status_code, 200, second.text)
+        third_challenge = second.json()["next_frame_challenge"]
+        self.assertTrue(third_challenge)
+        self.assertNotEqual(third_challenge, next_challenge)
+
+        # Pipeline challenge must not appear in GET /sessions/{id} or WebSocket outbox payloads.
+        detail = self.client.get(path, headers=auth).json()
+        self.assertNotIn("next_frame_challenge", detail)
+        with SessionLocal() as db:
+            rows = db.query(OutboxMessage).filter_by(session_id=session["session_id"]).all()
+            self.assertTrue(rows)
+            for row in rows:
+                data = json.loads(row.payload)["data"]
+                self.assertNotIn("next_frame_challenge", data)
+
+        # Explicit /frame-challenge still works and supersedes the pipelined challenge.
+        explicit = self.client.post(path + "/frame-challenge", headers=auth).json()["challenge"]
+        self.assertEqual(
+            self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": third_challenge}, files=upload).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": explicit}, files=upload).status_code,
+            200,
+        )

@@ -5,11 +5,11 @@ from unittest.mock import patch
 
 from test_helpers import ServiceCase
 import test_exam_delivery as delivery
-from app.attempt_api import now
-from app.database import SessionLocal
-from app.data_models import CourseExamAttempt, ProctorEvent, ProctorSession, VisualProposal
-from app.session_api import _get_effective_scoring_config
-from app.visual_proposals import accept_proposal, create_proposals
+from app.api.attempt_api import now
+from app.core.database import SessionLocal
+from app.models.data_models import CourseExamAttempt, ProctorEvent, ProctorSession, VisualProposal
+from app.api.session_api import _get_effective_scoring_config
+from app.services.visual_proposals import accept_proposal, create_proposals
 
 
 class ReviewedExamPointsTests(ServiceCase):
@@ -173,7 +173,7 @@ class ReviewedExamPointsTests(ServiceCase):
         self.policy(violation_score_limit=10)
         self.start()
         proposal = self.proposal()
-        with patch('app.proposal_api._finish', side_effect=RuntimeError('Synthetic transaction failure')):
+        with patch('app.api.proposal_api._finish', side_effect=RuntimeError('Synthetic transaction failure')):
             with self.assertRaises(RuntimeError):
                 self.review(proposal)
         result = self.state()

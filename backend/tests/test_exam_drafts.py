@@ -7,13 +7,13 @@ from unittest.mock import AsyncMock, patch
 
 from test_helpers import ServiceCase
 from test_exam_formats import CONFIG, FORMATS, request_for
-from app.exam_generation import ExamRequest, generate_exam
+from app.services.exam_generation import ExamRequest, generate_exam
 
 
 @lru_cache
 def fixture(kind):
     async def generate():
-        with patch("app.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(FORMATS[kind]))):
+        with patch("app.services.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(FORMATS[kind]))):
             return (await generate_exam(CONFIG, ExamRequest.model_validate(request_for(kind)))).model_dump()
     return asyncio.run(generate())
 
@@ -29,7 +29,7 @@ class DraftApiTests(ServiceCase):
             draft["exam"]["questions"][0]["points"] = 5
             draft["exam"]["total_points"] = 5
             draft["answer_key"][0]["explanation"] = "Reviewed against the original course material."
-            with self.subTest(kind=kind), patch("app.exam_generation.complete_json") as provider:
+            with self.subTest(kind=kind), patch("app.services.exam_generation.complete_json") as provider:
                 response = self.validate(draft)
                 self.assertEqual(response.status_code, 200, response.text)
                 self.assertEqual(response.json(), draft)

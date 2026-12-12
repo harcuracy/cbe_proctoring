@@ -14,10 +14,10 @@ import torch
 from test_helpers import ServiceCase
 from test_context_rules import scene
 from test_vlm import CONFIG
-from app import glasses_detection as detector, face_analysis
-from app.database import SessionLocal
-from app.data_models import VlmReview, VlmFrame, VisualProposal
-from app.vlm_jobs import process_one
+from app.ml import glasses_detection as detector, face_analysis
+from app.core.database import SessionLocal
+from app.models.data_models import VlmReview, VlmFrame, VisualProposal
+from app.services.vlm_jobs import process_one
 
 IMAGE = np.full((180, 220, 3), 128, dtype=np.uint8)
 
@@ -44,7 +44,7 @@ class GlassesModelTests(unittest.TestCase):
                     detector.model_path()
 
     def test_disabled_missing_small_and_offscreen_faces_do_not_run_model(self):
-        with patch('app.glasses_detection._get_model') as model:
+        with patch('app.ml.glasses_detection._get_model') as model:
             with patch.dict(os.environ, {'ENABLE_GLASSES_DETECTION': 'false'}):
                 self.assertEqual(detector.detect_glasses(IMAGE, (0, 0, 100, 100))['glasses_detection_status'], 'disabled')
             with patch.dict(os.environ, {'ENABLE_GLASSES_DETECTION': 'true'}):
@@ -64,11 +64,11 @@ class GlassesModelTests(unittest.TestCase):
     def test_uncertain_invalid_and_failed_inference_cannot_be_positive(self):
         with patch.dict(os.environ, {'ENABLE_GLASSES_DETECTION': 'true'}):
             for logit, status, detected in ((10., 'detected', True), (-10., 'not_detected', False), (0., 'uncertain', None), (math.nan, 'unavailable', None)):
-                with patch('app.glasses_detection._get_model', return_value=Mock(return_value=torch.tensor([[logit]]))):
+                with patch('app.ml.glasses_detection._get_model', return_value=Mock(return_value=torch.tensor([[logit]]))):
                     answer = detector.detect_glasses(IMAGE, (0, 0, 150, 150))
                     self.assertEqual(answer['glasses_detection_status'], status)
                     self.assertIs(answer['glasses_detected'], detected)
-            with patch('app.glasses_detection._get_model', side_effect=RuntimeError('failure')):
+            with patch('app.ml.glasses_detection._get_model', side_effect=RuntimeError('failure')):
                 self.assertEqual(detector.detect_glasses(IMAGE, (0, 0, 150, 150))['glasses_detection_status'], 'unavailable')
 
 
@@ -85,8 +85,8 @@ class GlassesPolicyTests(ServiceCase):
         _, jpeg = cv2.imencode('.jpg', IMAGE)
         path, auth = f"/sessions/{session['session_id']}", self.token(session)
         challenge = self.client.post(path + '/frame-challenge', headers=auth).json()['challenge']
-        with scene(pose=(0, 0, 0, 'Straight'), gaze=.5, mouth=0), patch('app.glasses_detection.detect_glasses',
-            return_value=result or detector.result('detected', True, .95)) as model, patch('app.vlm_jobs.settings', return_value=CONFIG):
+        with scene(pose=(0, 0, 0, 'Straight'), gaze=.5, mouth=0), patch('app.ml.glasses_detection.detect_glasses',
+            return_value=result or detector.result('detected', True, .95)) as model, patch('app.services.vlm_jobs.settings', return_value=CONFIG):
             response = self.client.post(path + '/analyze-frame', headers={**auth, 'X-Frame-Challenge': challenge},
                 files={'frame': ('synthetic.jpg', jpeg.tobytes(), 'image/jpeg')})
         self.assertEqual(response.status_code, 200, response.text)

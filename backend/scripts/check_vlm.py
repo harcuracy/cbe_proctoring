@@ -8,8 +8,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import settings as service_settings
-from app.vlm_config import settings
+from app.core import settings as service_settings
+from app.services.vlm_config import settings
 
 
 async def main():
@@ -25,8 +25,8 @@ async def main():
         return 1
     import cv2
     import numpy as np
-    from app.vlm_graph import run_graph
-    from app.vlm_provider import ProviderError
+    from app.services.vlm_graph import run_graph
+    from app.services.vlm_provider import ProviderError
     _, image = cv2.imencode(".jpg", np.full((240, 320, 3), 128, dtype=np.uint8))
     now = datetime.utcnow()
     packet = {

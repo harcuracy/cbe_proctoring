@@ -40,7 +40,7 @@ class ServiceCase(unittest.TestCase):
         cls.worker_patch.start()
         cls.exam_worker_patch = patch("app.main.exam_worker", idle_vlm_worker)
         cls.exam_worker_patch.start()
-        cls.provider_guard = patch("app.vlm_graph.describe_frames", new=AsyncMock(side_effect=AssertionError("Tests must explicitly mock hosted inference")))
+        cls.provider_guard = patch("app.services.vlm_graph.describe_frames", new=AsyncMock(side_effect=AssertionError("Tests must explicitly mock hosted inference")))
         cls.provider_guard.start()
         cls.context = TestClient(app)
         cls.client = cls.context.__enter__()
@@ -53,7 +53,7 @@ class ServiceCase(unittest.TestCase):
         cls.provider_guard.stop()
         cls.worker_patch.stop()
         cls.exam_worker_patch.stop()
-        from app.database import engine
+        from app.core.database import engine
         engine.dispose()
 
     def create(self, **overrides):

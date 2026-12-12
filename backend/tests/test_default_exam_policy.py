@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock, patch
 
 from test_helpers import ServiceCase
 from test_exam_generation import CONFIG, REQUEST, RESULT
-from app.database import SessionLocal
-from app.data_models import AuditRecord, OrganizationExamPolicy, ProctorSession, StoredCourseExam
-from app.session_api import _get_effective_scoring_config
-from app.exam_generation import ExamRequest, generate_exam
-from app.knowledge_api import sealed
+from app.core.database import SessionLocal
+from app.models.data_models import AuditRecord, OrganizationExamPolicy, ProctorSession, StoredCourseExam
+from app.api.session_api import _get_effective_scoring_config
+from app.services.exam_generation import ExamRequest, generate_exam
+from app.api.knowledge_api import sealed
 
 
 class DefaultExamPolicyTests(ServiceCase):
@@ -36,7 +36,7 @@ class DefaultExamPolicyTests(ServiceCase):
             json={**current, 'policy': {**current['policy'], **changes}})
 
     def issue(self, **overrides):
-        with patch('app.exam_generation.complete_json', new=AsyncMock(return_value=json.dumps(RESULT))):
+        with patch('app.services.exam_generation.complete_json', new=AsyncMock(return_value=json.dumps(RESULT))):
             assignment = asyncio.run(generate_exam(CONFIG, ExamRequest.model_validate({**REQUEST, 'candidate_id': uuid.uuid4().hex})))
         with SessionLocal() as db:
             db.add(StoredCourseExam(exam_id=assignment.exam.exam_id, organization_id='default', candidate_id=assignment.candidate_id,
@@ -115,7 +115,7 @@ class DefaultExamPolicyTests(ServiceCase):
         self.save(saved, detection_rules={**rules, 'glasses_detected_points': 99, 'shared_exam_room': False})
         with SessionLocal() as db:
             session = db.get(ProctorSession, issued['session_id'])
-            with patch('app.session_api._get_global_scoring_config', return_value={'glasses_detected_points': 200}):
+            with patch('app.api.session_api._get_global_scoring_config', return_value={'glasses_detected_points': 200}):
                 effective = _get_effective_scoring_config(db, session)
             self.assertEqual(effective['glasses_detected_points'], 7)
             self.assertTrue(effective['shared_exam_room'])

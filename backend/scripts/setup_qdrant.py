@@ -8,9 +8,9 @@ SERVICE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SERVICE))
 
 from dotenv import dotenv_values, set_key
-from app.knowledge_config import KnowledgeSettings, endpoint
-from app.knowledge_provider import check_collection, embed, qdrant
-from app.vlm_provider import ProviderError
+from app.services.knowledge_config import KnowledgeSettings, endpoint
+from app.services.knowledge_provider import check_collection, embed, qdrant
+from app.services.vlm_provider import ProviderError
 
 
 async def configure(args):

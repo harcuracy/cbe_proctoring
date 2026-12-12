@@ -10,12 +10,12 @@ from fastapi import HTTPException
 from starlette.websockets import WebSocketDisconnect
 
 from test_helpers import ServiceCase
-from app.access_control import authorize, digest
-from app.api_permissions import PERMISSIONS, ROUTES
-from app.database import SessionLocal
-from app.data_models import AuditRecord, ManagedApiKey
-from app.live_api import credentials
-from app.live_connections import ConnectionManager
+from app.core.access_control import authorize, digest
+from app.core.api_permissions import PERMISSIONS, ROUTES
+from app.core.database import SessionLocal
+from app.models.data_models import AuditRecord, ManagedApiKey
+from app.api.live_api import credentials
+from app.core.live_connections import ConnectionManager
 from app.main import app
 
 
@@ -80,7 +80,7 @@ class ManagedApiKeyTests(ServiceCase):
             "content": "Lists are ordered mutable collections in Python. Indexes start at zero."}]}).status_code, 403)
         from test_exam_generation import CONFIG, REQUEST, RESULT
         _, generator = self.key(["exams:generate"])
-        with patch("app.exam_api.settings", return_value=CONFIG), patch("app.exam_generation.complete_json",
+        with patch("app.api.exam_api.settings", return_value=CONFIG), patch("app.services.exam_generation.complete_json",
                 new=AsyncMock(return_value=json.dumps(RESULT))):
             generated = self.client.post("/exams/generate", headers=generator, json=REQUEST)
         self.assertEqual(generated.status_code, 200, generated.text)

@@ -8,12 +8,12 @@ from unittest.mock import AsyncMock, patch
 from test_helpers import ServiceCase
 from test_exam_generation import CONFIG, CONTENT, REQUEST, RESULT
 from test_exam_formats import FORMATS, request_for
-from app.attempt_api import now
-from app.curriculum import snapshot
-from app.data_models import AttemptAcademicGrade, CourseCurriculum, CourseExamAttempt, ProctorSession, StoredCourseExam
-from app.database import SessionLocal
-from app.exam_generation import ExamRequest, generate_exam
-from app.knowledge_api import opened, sealed
+from app.api.attempt_api import now
+from app.services.curriculum import snapshot
+from app.models.data_models import AttemptAcademicGrade, CourseCurriculum, CourseExamAttempt, ProctorSession, StoredCourseExam
+from app.core.database import SessionLocal
+from app.services.exam_generation import ExamRequest, generate_exam
+from app.api.knowledge_api import opened, sealed
 
 
 class LearningPerformanceTests(ServiceCase):
@@ -33,7 +33,7 @@ class LearningPerformanceTests(ServiceCase):
         raw["questions"][0]["course_id"] = self.course
         request = request_for(kind, uuid.uuid4().hex)
         request["completed_courses"][0]["course_id"] = self.course
-        with patch("app.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(raw))):
+        with patch("app.services.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(raw))):
             assignment = asyncio.run(generate_exam(CONFIG, ExamRequest.model_validate(request))).model_dump()
         exam, key = assignment["exam"], assignment["answer_key"][0]
         template = exam["questions"][0]

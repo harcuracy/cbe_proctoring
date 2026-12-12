@@ -9,9 +9,9 @@ import httpx
 from pydantic import ValidationError
 
 from test_helpers import ServiceCase
-from app.exam_generation import ExamRequest, InvalidGeneratedExam, generate_exam, settings, validate_settings
-from app.vlm_config import VlmSettings
-from app.vlm_provider import ProviderError
+from app.services.exam_generation import ExamRequest, InvalidGeneratedExam, generate_exam, settings, validate_settings
+from app.services.vlm_config import VlmSettings
+from app.services.vlm_provider import ProviderError
 
 CONFIG = VlmSettings(True, "gemini", "test-text-model", "https://generativelanguage.googleapis.com/v1beta/openai", "test-provider-key")
 CONTENT = "A Python list is an ordered, mutable collection. Lists can contain duplicate values. List indexes start at zero."
@@ -27,12 +27,12 @@ RESULT = {"title": "Python course assessment", "questions": [{
 
 class GenerationTests(unittest.IsolatedAsyncioTestCase):
     async def generate(self, output, request=None):
-        with patch("app.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(output))):
+        with patch("app.services.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(output))):
             return await generate_exam(CONFIG, ExamRequest.model_validate(request or REQUEST))
 
     async def test_course_only_prompt_hides_identity_and_separates_answers(self):
         provider = AsyncMock(return_value=json.dumps(RESULT))
-        with patch("app.exam_generation.complete_json", new=provider):
+        with patch("app.services.exam_generation.complete_json", new=provider):
             result = await generate_exam(CONFIG, ExamRequest.model_validate(REQUEST))
         prompt = provider.call_args.args[1]
         self.assertNotIn(REQUEST["candidate_id"], json.dumps(prompt))
@@ -74,7 +74,7 @@ class GenerationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_malformed_or_unexpected_model_output_fails_closed(self):
         for raw in ("not-json", "[]", '{"title":"Empty","questions":[]}', json.dumps({**RESULT, "publish": True})):
-            with patch("app.exam_generation.complete_json", new=AsyncMock(return_value=raw)):
+            with patch("app.services.exam_generation.complete_json", new=AsyncMock(return_value=raw)):
                 with self.subTest(raw=raw), self.assertRaises(InvalidGeneratedExam):
                     await generate_exam(CONFIG, ExamRequest.model_validate(REQUEST))
 
@@ -90,7 +90,7 @@ class GenerationTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("tools", body)
             return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(RESULT)}}]})
 
-        with patch("app.vlm_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)):
+        with patch("app.services.vlm_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)):
             result = await generate_exam(CONFIG, ExamRequest.model_validate(REQUEST))
         self.assertEqual(result.exam.total_points, 1)
 
@@ -124,9 +124,9 @@ class InputAndConfigTests(unittest.TestCase):
 
 class ExamApiTests(ServiceCase):
     def setUp(self):
-        self.config_patch = patch("app.exam_api.settings", return_value=CONFIG)
-        self.provider_patch = patch("app.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(RESULT)))
-        self.limit_patch = patch("app.exam_api.allowed", return_value=True)
+        self.config_patch = patch("app.api.exam_api.settings", return_value=CONFIG)
+        self.provider_patch = patch("app.services.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(RESULT)))
+        self.limit_patch = patch("app.api.exam_api.allowed", return_value=True)
         self.config_patch.start()
         self.provider = self.provider_patch.start()
         self.limiter = self.limit_patch.start()
@@ -158,7 +158,7 @@ class ExamApiTests(ServiceCase):
 
     def test_disabled_generation_and_org_rate_limit_never_call_provider(self):
         from dataclasses import replace
-        with patch("app.exam_api.settings", return_value=replace(CONFIG, enabled=False)):
+        with patch("app.api.exam_api.settings", return_value=replace(CONFIG, enabled=False)):
             self.assertEqual(self.client.post("/exams/generate", headers=self.admin, json=REQUEST).status_code, 503)
         self.limiter.return_value = False
         response = self.client.post("/exams/generate", headers=self.other_admin, json=REQUEST)

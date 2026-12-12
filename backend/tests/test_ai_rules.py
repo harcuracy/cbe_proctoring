@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 from test_helpers import ServiceCase
-from app import face_analysis as engine
+from app.ml import face_analysis as engine
 
 
 class AiRuleTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class AiRuleTests(unittest.TestCase):
         self.assertIsNone(result["auto_enrolled_embedding"])
 
     def test_laptops_are_ignored_while_phone_and_book_detection_remain(self):
-        from app import object_detection as object_detector
+        from app.ml import object_detection as object_detector
         class Box:
             def __init__(self, class_id, coords):
                 self.cls = [class_id]

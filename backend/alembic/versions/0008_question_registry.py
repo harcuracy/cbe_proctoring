@@ -1,7 +1,7 @@
 """Organization-wide used questions and durable exam generation jobs."""
 from alembic import op
 from sqlalchemy import func, select
-from app.data_models import (ExamGenerationJob, LearnerQuestionHistory,
+from app.models.data_models import (ExamGenerationJob, LearnerQuestionHistory,
                              OrganizationQuestion, QuestionPublicationLease)
 
 revision = "0008_question_registry"

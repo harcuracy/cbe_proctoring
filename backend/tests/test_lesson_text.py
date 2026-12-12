@@ -7,11 +7,11 @@ from unittest.mock import AsyncMock, patch
 
 from test_helpers import ServiceCase
 from test_course_knowledge import KNOWLEDGE, pdf
-from app.database import SessionLocal
-from app.data_models import ExamGenerationLease, LearnerCourseProgress
-from app.knowledge_api import lease, release, source_lease_key
-from app.lesson_text import chunks
-from app.vlm_provider import ProviderError
+from app.core.database import SessionLocal
+from app.models.data_models import ExamGenerationLease, LearnerCourseProgress
+from app.api.knowledge_api import lease, release, source_lease_key
+from app.services.lesson_text import chunks
+from app.services.vlm_provider import ProviderError
 
 TEXT = 'A Python list is an ordered, mutable collection. Lists can contain duplicates. Indexes start at zero.'
 
@@ -33,11 +33,11 @@ class LessonSyncTests(ServiceCase):
     def setUp(self):
         self.config = replace(KNOWLEDGE, text_ingestion_enabled=True)
         self.body = {'course_id': 'text-' + uuid.uuid4().hex, 'lesson_id': 'lesson-1', 'title': 'Python lists', 'content': TEXT}
-        self.limiter = patch('app.knowledge_api.allowed', return_value=True).start()
-        self.settings = patch('app.knowledge_api.settings', return_value=self.config).start()
-        self.collection = patch('app.knowledge_api.check_collection', new=AsyncMock(return_value={'connected': True})).start()
-        self.embedding = patch('app.knowledge_api.embed', new=AsyncMock(side_effect=lambda config, texts: [[0, 1, 0] for _ in texts])).start()
-        self.remote = patch('app.knowledge_api.qdrant', new=AsyncMock(return_value={'result': {'status': 'completed'}})).start()
+        self.limiter = patch('app.api.knowledge_api.allowed', return_value=True).start()
+        self.settings = patch('app.api.knowledge_api.settings', return_value=self.config).start()
+        self.collection = patch('app.api.knowledge_api.check_collection', new=AsyncMock(return_value={'connected': True})).start()
+        self.embedding = patch('app.api.knowledge_api.embed', new=AsyncMock(side_effect=lambda config, texts: [[0, 1, 0] for _ in texts])).start()
+        self.remote = patch('app.api.knowledge_api.qdrant', new=AsyncMock(return_value={'result': {'status': 'completed'}})).start()
         self.addCleanup(patch.stopall)
 
     def sync(self, **overrides):
@@ -115,7 +115,7 @@ class LessonSyncTests(ServiceCase):
 
     def test_text_sync_works_with_pdf_uploads_disabled(self):
         self.settings.return_value = replace(self.config, pdf_upload_enabled=False)
-        with patch('app.knowledge_api.extract_pdf', new=AsyncMock()) as extract_pdf:
+        with patch('app.api.knowledge_api.extract_pdf', new=AsyncMock()) as extract_pdf:
             response = self.sync()
         self.assertEqual(response.status_code, 200, response.text)
         extract_pdf.assert_not_awaited()

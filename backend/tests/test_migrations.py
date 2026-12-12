@@ -7,9 +7,9 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Column, MetaData, Table, create_engine, inspect, text
 from test_helpers import ServiceCase
-from app.settings import SERVICE_DIR
-from app.database import Base
-from app.data_models import CourseExamAttempt, ProctorEvent, ProctorSession, ProctorScoringConfig
+from app.core.settings import SERVICE_DIR
+from app.core.database import Base
+from app.models.data_models import CourseExamAttempt, ProctorEvent, ProctorSession, ProctorScoringConfig
 
 
 class MigrationTests(unittest.TestCase):

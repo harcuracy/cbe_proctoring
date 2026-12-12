@@ -10,8 +10,8 @@ import cv2
 import numpy as np
 
 from test_helpers import ServiceCase
-from app import face_analysis as engine
-from app.api_models import OBSERVATION_ONLY_POINT_FIELDS
+from app.ml import face_analysis as engine
+from app.schemas.api_models import OBSERVATION_ONLY_POINT_FIELDS
 
 
 @contextmanager
@@ -28,7 +28,7 @@ def scene(pose=(0, 45, 0, "Looking Right"), gaze=0.9, mouth=0.3, foreground=1, b
             stack.enter_context(patch.object(engine, name, return_value=value))
         stack.enter_context(patch.dict(os.environ, {"ENABLE_PHONE_DETECTION": "true" if objects else "false"}))
         if objects:
-            stack.enter_context(patch("app.object_detection.detect_prohibited_objects", return_value=objects))
+            stack.enter_context(patch("app.ml.object_detection.detect_prohibited_objects", return_value=objects))
         yield
 
 

@@ -14,14 +14,14 @@ import numpy as np
 
 from test_helpers import ServiceCase
 from test_context_rules import scene
-from app.api_models import DEFAULT_SCORING_CONFIG
-from app.database import SessionLocal
-from app.data_models import ProctorSession, VlmFrame, VlmReview, VisualProposal
-from app.evidence_storage import decrypt, encrypt
-from app.vlm_config import VlmSettings, settings, validate
-from app.vlm_graph import build_graph, run_graph, validate_result
-from app.vlm_jobs import capture_for_review, claim_job, finish_job, maintain_jobs, process_one, queue_review
-from app.vlm_provider import ProviderError, describe_frames
+from app.schemas.api_models import DEFAULT_SCORING_CONFIG
+from app.core.database import SessionLocal
+from app.models.data_models import ProctorSession, VlmFrame, VlmReview, VisualProposal
+from app.core.evidence_storage import decrypt, encrypt
+from app.services.vlm_config import VlmSettings, settings, validate
+from app.services.vlm_graph import build_graph, run_graph, validate_result
+from app.services.vlm_jobs import capture_for_review, claim_job, finish_job, maintain_jobs, process_one, queue_review
+from app.services.vlm_provider import ProviderError, describe_frames
 
 CONFIG = VlmSettings(True, "gemini", "test-vision", "https://generativelanguage.googleapis.com/v1beta/openai", "fake-test-key")
 IMAGE = np.full((100, 120, 3), 128, dtype=np.uint8)
@@ -81,7 +81,7 @@ class GraphTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["result"]["assessment"], "insufficient_evidence")
 
     async def test_tracing_is_disabled_and_graph_runs_without_external_checkpoints(self):
-        with patch("app.vlm_graph.describe_frames", new=AsyncMock(return_value=json.dumps(ASSESSMENT))), patch("app.vlm_graph.tracing_context", wraps=__import__('langsmith').tracing_context) as tracing:
+        with patch("app.services.vlm_graph.describe_frames", new=AsyncMock(return_value=json.dumps(ASSESSMENT))), patch("app.services.vlm_graph.tracing_context", wraps=__import__('langsmith').tracing_context) as tracing:
             result = await run_graph(CONFIG, packet())
         tracing.assert_called_once_with(enabled=False)
         self.assertEqual(result, ASSESSMENT)
@@ -90,7 +90,7 @@ class GraphTests(unittest.IsolatedAsyncioTestCase):
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
     async def request_with(self, config, handler):
         original = httpx.AsyncClient
-        with patch("app.vlm_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)):
+        with patch("app.services.vlm_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)):
             return await describe_frames(config, "Describe visible evidence", packet()["frames"])
 
     async def test_providers_have_ordered_images_and_structured_schema(self):
@@ -201,17 +201,17 @@ class VlmJobTests(ServiceCase):
         auth, path = self.token(session), f"/sessions/{sid}"
         challenge = self.client.post(path + "/frame-challenge", headers=auth).json()["challenge"]
         provider = AsyncMock(return_value=json.dumps(ASSESSMENT))
-        with scene(), patch("app.vlm_jobs.settings", return_value=CONFIG), patch("app.vlm_graph.describe_frames", new=provider):
+        with scene(), patch("app.services.vlm_jobs.settings", return_value=CONFIG), patch("app.services.vlm_graph.describe_frames", new=provider):
             response = self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": challenge}, files={"frame": ("sample.jpg", JPEG.tobytes(), "image/jpeg")})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["vlm_status"], "manual_only")
         self.assertFalse(response.json()["vlm_required"])
-        with patch("app.vlm_graph.describe_frames", new=provider):
+        with patch("app.services.vlm_graph.describe_frames", new=provider):
             self.assertFalse(asyncio.run(process_one(CONFIG)))
         provider.assert_not_awaited()
         for headers in (auth, {}, self.other_admin):
             self.assertIn(self.client.post(path + "/vlm-reviews", headers=headers).status_code, (401, 403, 404))
-        with patch("app.vlm_api.settings", return_value=CONFIG):
+        with patch("app.api.vlm_api.settings", return_value=CONFIG):
             requested = self.client.post(path + "/vlm-reviews", headers=self.admin)
         self.assertEqual(requested.status_code, 202, requested.text)
         review_id = requested.json()["id"]
@@ -219,7 +219,7 @@ class VlmJobTests(ServiceCase):
             row = db.get(VlmReview, review_id)
             self.assertNotIn("image_base64", row.input_encrypted)
             self.assertEqual(len(json.loads(decrypt(row.input_encrypted.encode()))["frames"]), 3)
-        with patch("app.vlm_graph.describe_frames", new=provider):
+        with patch("app.services.vlm_graph.describe_frames", new=provider):
             self.assertTrue(asyncio.run(process_one(CONFIG)))
         provider.assert_awaited_once()
         result = self.client.get(path + "/vlm-reviews/" + review_id, headers=self.admin)
@@ -237,7 +237,7 @@ class VlmJobTests(ServiceCase):
     def test_buffer_is_bounded_and_each_session_has_at_most_one_pending_job(self):
         session = self.create()
         now = datetime.utcnow()
-        with SessionLocal() as db, patch("app.vlm_jobs.settings", return_value=CONFIG):
+        with SessionLocal() as db, patch("app.services.vlm_jobs.settings", return_value=CONFIG):
             stored = db.get(ProctorSession, session["session_id"])
             for i in range(8):
                 result = capture_for_review(db, stored, IMAGE, {"triggered_events": [], "observations": []}, DEFAULT_SCORING_CONFIG, now + timedelta(seconds=3 * i))
@@ -261,7 +261,7 @@ class VlmJobTests(ServiceCase):
             row.input_encrypted = encrypt(json.dumps(legacy).encode()).decode()
             db.commit()
         provider = AsyncMock()
-        with patch("app.vlm_graph.describe_frames", new=provider):
+        with patch("app.services.vlm_graph.describe_frames", new=provider):
             self.assertFalse(asyncio.run(process_one(CONFIG)))
         provider.assert_not_awaited()
         with SessionLocal() as db:
@@ -328,7 +328,7 @@ class VlmJobTests(ServiceCase):
             self.assertEqual(db.get(VlmReview, job_id).status, "skipped")
         auth, path = self.token(session), f"/sessions/{session['session_id']}"
         challenge = self.client.post(path + "/frame-challenge", headers=auth).json()["challenge"]
-        with scene(), patch("app.vlm_jobs.capture_for_review", side_effect=RuntimeError("private error")):
+        with scene(), patch("app.services.vlm_jobs.capture_for_review", side_effect=RuntimeError("private error")):
             response = self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": challenge}, files={"frame": ("sample.jpg", JPEG.tobytes(), "image/jpeg")})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["vlm_status"], "unavailable")

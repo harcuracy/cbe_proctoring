@@ -15,13 +15,13 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from test_helpers import ServiceCase
 from test_exam_generation import CONFIG, CONTENT, RESULT
-from app.database import SessionLocal
-from app.data_models import ExamGenerationLease, LearnerQuestionHistory, StoredCourseExam
-from app.knowledge_api import lease, release, repeats
-from app.knowledge_config import KnowledgeSettings, settings, validate_settings
-from app.knowledge_provider import check_collection, embed, retrieve
-from app.pdf_extract import extract
-from app.vlm_provider import ProviderError
+from app.core.database import SessionLocal
+from app.models.data_models import ExamGenerationLease, LearnerQuestionHistory, StoredCourseExam
+from app.api.knowledge_api import lease, release, repeats
+from app.services.knowledge_config import KnowledgeSettings, settings, validate_settings
+from app.services.knowledge_provider import check_collection, embed, retrieve
+from app.services.pdf_extract import extract
+from app.services.vlm_provider import ProviderError
 
 KNOWLEDGE = KnowledgeSettings(True, "https://vectors.example", "courses", "existing-embedding-model", 3,
     embedding_key="private-embedding-key", qdrant_key="private-vector-key", pdf_upload_enabled=True, reuse_policy="learner")
@@ -48,24 +48,24 @@ class KnowledgeTransportTests(unittest.IsolatedAsyncioTestCase):
     async def test_gemini_omitted_zero_index_preserves_order_and_rejects_other_missing_indexes(self):
         config = replace(KNOWLEDGE, embedding_url="https://generativelanguage.googleapis.com/v1beta/openai")
         envelope = {"data": [{"embedding": [2, 0, 0]}, {"index": 1, "embedding": [0, 3, 0]}]}
-        with patch("app.knowledge_provider.request_json", new=AsyncMock(return_value=envelope)):
+        with patch("app.services.knowledge_provider.request_json", new=AsyncMock(return_value=envelope)):
             self.assertEqual(await embed(config, ["first", "second"]), [[1, 0, 0], [0, 1, 0]])
             with self.assertRaises(ProviderError):
                 await embed(KNOWLEDGE, ["first", "second"])
         for data in ([{"index": 0, "embedding": [1, 0, 0]}, {"embedding": [0, 1, 0]}],
                 [{"embedding": [1, 0, 0]}, {"embedding": [0, 1, 0]}],
                 [{"embedding": [1, 0, 0]}], [{"embedding": [1, 0]}, {"embedding": [0, 1]}]):
-            with self.subTest(data=data), patch("app.knowledge_provider.request_json", new=AsyncMock(return_value={"data": data})):
+            with self.subTest(data=data), patch("app.services.knowledge_provider.request_json", new=AsyncMock(return_value={"data": data})):
                 with self.assertRaises(ProviderError):
                     await embed(config, ["first", "second"])
 
     async def test_default_vector_accepts_single_and_empty_name_map_but_rejects_wrong_shape(self):
         for vector in ({"size": 3, "distance": "Cosine"}, {"": {"size": 3, "distance": "Cosine"}}):
-            with self.subTest(vector=vector), patch("app.knowledge_provider.qdrant", new=AsyncMock(
+            with self.subTest(vector=vector), patch("app.services.knowledge_provider.qdrant", new=AsyncMock(
                     return_value={"result": {"config": {"params": {"vectors": vector}}}})):
                 self.assertTrue((await check_collection(KNOWLEDGE))["connected"])
         for vector in ({"": {"size": 2, "distance": "Cosine"}}, {"": {"size": 3, "distance": "Dot"}}):
-            with self.subTest(vector=vector), patch("app.knowledge_provider.qdrant", new=AsyncMock(
+            with self.subTest(vector=vector), patch("app.services.knowledge_provider.qdrant", new=AsyncMock(
                     return_value={"result": {"config": {"params": {"vectors": vector}}}})):
                 with self.assertRaises(ProviderError):
                     await check_collection(KNOWLEDGE)
@@ -79,7 +79,7 @@ class KnowledgeTransportTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(body["dimensions"], 3)
             self.assertEqual(request.headers["authorization"], "Bearer private-embedding-key")
             return httpx.Response(200, json={"data": [{"index": i, "embedding": [0, i + 2, 0]} for i in reversed(range(len(body["input"])))]})
-        with patch("app.knowledge_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)):
+        with patch("app.services.knowledge_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)):
             vectors = await embed(KNOWLEDGE, ["source"] * 17)
         self.assertEqual(vectors, [[0, 1, 0]] * 17)
         self.assertEqual(len(calls), 2)
@@ -89,11 +89,11 @@ class KnowledgeTransportTests(unittest.IsolatedAsyncioTestCase):
         envelopes = [{"data": [{"index": 0, "embedding": vector}]} for vector in ([0, 0], [0, 0, 0], [True, 1, 0], [float("inf"), 1, 0])]
         envelopes += [{"data": [{"index": 1, "embedding": [1, 0, 0]}]}, {"data": []}]
         for envelope in envelopes:
-            with self.subTest(envelope=envelope), patch("app.knowledge_provider.request_json", new=AsyncMock(return_value=envelope)):
+            with self.subTest(envelope=envelope), patch("app.services.knowledge_provider.request_json", new=AsyncMock(return_value=envelope)):
                 with self.assertRaises(ProviderError):
                     await embed(KNOWLEDGE, ["source"])
         original = httpx.AsyncClient
-        with patch("app.knowledge_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(lambda request: httpx.Response(401, text="private-secret")), **kwargs)):
+        with patch("app.services.knowledge_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(lambda request: httpx.Response(401, text="private-secret")), **kwargs)):
             with self.assertRaises(ProviderError) as raised:
                 await embed(KNOWLEDGE, ["source"])
         self.assertNotIn("private-secret", str(raised.exception))
@@ -111,22 +111,22 @@ class KnowledgeTransportTests(unittest.IsolatedAsyncioTestCase):
                 {"key": "lesson_id", "match": {"any": ["lists"]}}])
             self.assertFalse(body["with_vector"])
             return httpx.Response(200, json={"result": {"points": [{"id": 1, "payload": {"organization_id": "school", "course_id": "python-intro", "lesson_id": "lists", "content": CONTENT}}]}})
-        with patch("app.knowledge_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)):
+        with patch("app.services.knowledge_provider.httpx.AsyncClient", side_effect=lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)):
             chunks = await retrieve(config, "school", "python-intro", ["lists"], [1, 0, 0])
         self.assertEqual(chunks[0]["text"], CONTENT)
 
     async def test_qdrant_wrong_scope_and_collection_dimensions_are_rejected(self):
         payload = {"organization_id": "another-school", "course_id": "python-intro", "lesson_id": "lists", "text": CONTENT}
-        with patch("app.knowledge_provider.qdrant", new=AsyncMock(return_value={"result": {"points": [{"id": 1, "payload": payload}]}})):
+        with patch("app.services.knowledge_provider.qdrant", new=AsyncMock(return_value={"result": {"points": [{"id": 1, "payload": payload}]}})):
             with self.assertRaises(ProviderError):
                 await retrieve(KNOWLEDGE, "school", "python-intro", ["lists"], [1, 0, 0])
         payload["organization_id"] = "school"
         payload["embedding_model"] = "wrong-model"
-        with patch("app.knowledge_provider.qdrant", new=AsyncMock(return_value={"result": {"points": [{"id": 1, "payload": payload}]}})):
+        with patch("app.services.knowledge_provider.qdrant", new=AsyncMock(return_value={"result": {"points": [{"id": 1, "payload": payload}]}})):
             with self.assertRaises(ProviderError):
                 await retrieve(KNOWLEDGE, "school", "python-intro", ["lists"], [1, 0, 0])
         for vector in ({"size": 2, "distance": "Cosine"}, {"size": 3, "distance": "Dot"}, {"named": {"size": 3, "distance": "Cosine"}}):
-            with patch("app.knowledge_provider.qdrant", new=AsyncMock(return_value={"result": {"config": {"params": {"vectors": vector}}}})):
+            with patch("app.services.knowledge_provider.qdrant", new=AsyncMock(return_value={"result": {"config": {"params": {"vectors": vector}}}})):
                 with self.assertRaises(ProviderError):
                     await check_collection(KNOWLEDGE)
 
@@ -160,13 +160,13 @@ class KnowledgeApiTests(ServiceCase):
     def setUp(self):
         self.candidate = "knowledge-" + uuid.uuid4().hex
         patches = {
-            "app.knowledge_api.settings": {"return_value": KNOWLEDGE},
-            "app.knowledge_api.exam_settings": {"return_value": CONFIG},
-            "app.knowledge_api.allowed": {"return_value": True},
-            "app.knowledge_api.check_collection": {"new": AsyncMock(return_value={"connected": True})},
-            "app.knowledge_api.retrieve": {"new": AsyncMock(return_value=[CHUNK])},
-            "app.knowledge_api.embed": {"new": AsyncMock(side_effect=self.embeddings)},
-            "app.exam_generation.complete_json": {"new": AsyncMock(return_value=json.dumps(RESULT))},
+            "app.api.knowledge_api.settings": {"return_value": KNOWLEDGE},
+            "app.api.knowledge_api.exam_settings": {"return_value": CONFIG},
+            "app.api.knowledge_api.allowed": {"return_value": True},
+            "app.api.knowledge_api.check_collection": {"new": AsyncMock(return_value={"connected": True})},
+            "app.api.knowledge_api.retrieve": {"new": AsyncMock(return_value=[CHUNK])},
+            "app.api.knowledge_api.embed": {"new": AsyncMock(side_effect=self.embeddings)},
+            "app.services.exam_generation.complete_json": {"new": AsyncMock(return_value=json.dumps(RESULT))},
         }
         self.mocks = {}
         for name, options in patches.items():
@@ -216,10 +216,10 @@ class KnowledgeApiTests(ServiceCase):
         self.assertEqual(saved["learning_snapshot"]["questions"][0]["module_id"], "python-basics")
         self.assertEqual(saved["learning_snapshot"]["courses"][0]["version"], created.json()["version"])
         # The same quote in different lessons is insufficient evidence for assigning a module.
-        self.mocks["app.knowledge_api.retrieve"].return_value = [CHUNK, {**CHUNK, "lesson_id": "another-lesson"}]
+        self.mocks["app.api.knowledge_api.retrieve"].return_value = [CHUNK, {**CHUNK, "lesson_id": "another-lesson"}]
         fresh = copy.deepcopy(RESULT)
         fresh["questions"][0]["question"] = "Design a bounds check for an index before accessing a list element."
-        self.mocks["app.exam_generation.complete_json"].return_value = json.dumps(fresh)
+        self.mocks["app.services.exam_generation.complete_json"].return_value = json.dumps(fresh)
         second = self.generate()
         self.assertEqual(second.status_code, 200, second.text)
         ambiguous = self.client.get("/knowledge/exams/" + second.json()["exam"]["exam_id"], headers=self.admin).json()
@@ -232,7 +232,7 @@ class KnowledgeApiTests(ServiceCase):
         self.assertEqual(repeated.status_code, 409, repeated.text)
         fresh = copy.deepcopy(RESULT)
         fresh["questions"][0]["question"] = "Design a bounds check for an index before accessing a list element."
-        self.mocks["app.exam_generation.complete_json"].return_value = json.dumps(fresh)
+        self.mocks["app.services.exam_generation.complete_json"].return_value = json.dumps(fresh)
         self.assertEqual(self.generate().status_code, 200)
         scope = self.client.get(f'/knowledge/learners/{self.candidate}/progress', headers=self.admin).json()
         self.assertEqual(scope["reserved_questions"], 2)
@@ -241,7 +241,7 @@ class KnowledgeApiTests(ServiceCase):
         self.assertEqual(self.generate(course_ids=["untaught"]).status_code, 403)
         self.assertEqual(self.generate(completed_courses=[{"content": CONTENT}]).status_code, 422)
         self.assertEqual(self.generate(candidate_id="not-enrolled").status_code, 403)
-        self.mocks["app.knowledge_api.retrieve"].assert_not_called()
+        self.mocks["app.api.knowledge_api.retrieve"].assert_not_called()
         session = self.create()
         for headers in ({}, self.token(session), {"X-API-Key": "wrong"}):
             self.assertEqual(self.client.get('/knowledge/status', headers=headers).status_code, 401)
@@ -252,11 +252,11 @@ class KnowledgeApiTests(ServiceCase):
 
     def test_model_change_empty_retrieval_provider_failure_and_revocation_fail_closed(self):
         self.assertEqual(self.generate().status_code, 200)
-        with patch('app.knowledge_api.settings', return_value=replace(KNOWLEDGE, embedding_model="different-model")):
+        with patch('app.api.knowledge_api.settings', return_value=replace(KNOWLEDGE, embedding_model="different-model")):
             self.assertEqual(self.generate().status_code, 409)
-        self.mocks['app.knowledge_api.retrieve'].return_value = []
+        self.mocks['app.api.knowledge_api.retrieve'].return_value = []
         self.assertEqual(self.generate().status_code, 422)
-        self.mocks['app.knowledge_api.retrieve'].side_effect = ProviderError("test_remote_offline", True)
+        self.mocks['app.api.knowledge_api.retrieve'].side_effect = ProviderError("test_remote_offline", True)
         self.assertEqual(self.generate().status_code, 503)
         self.client.put(f'/knowledge/learners/{self.candidate}/progress', headers=self.admin, json={"courses": []})
         self.assertEqual(self.generate().status_code, 403)
@@ -278,7 +278,7 @@ class KnowledgeApiTests(ServiceCase):
         self.assertEqual(self.generate().status_code, 200)
 
     def test_expired_generation_cannot_publish_and_other_candidates_have_independent_history(self):
-        from app.exam_generation import generate_exam
+        from app.services.exam_generation import generate_exam
 
         async def expired(*args, **kwargs):
             result = await generate_exam(*args, **kwargs)
@@ -288,7 +288,7 @@ class KnowledgeApiTests(ServiceCase):
                 db.commit()
             return result
 
-        with patch('app.knowledge_api.generate_exam', new=AsyncMock(side_effect=expired)):
+        with patch('app.api.knowledge_api.generate_exam', new=AsyncMock(side_effect=expired)):
             self.assertEqual(self.generate().status_code, 409)
         with SessionLocal() as db:
             self.assertEqual(db.query(StoredCourseExam).filter_by(candidate_id=self.candidate).count(), 0)
@@ -300,7 +300,7 @@ class KnowledgeApiTests(ServiceCase):
 
     def test_pdf_ingestion_uses_real_extraction_and_idempotent_tenant_scoped_points(self):
         remote = AsyncMock(return_value={"result": {"status": "completed"}})
-        with patch('app.knowledge_api.qdrant', new=remote):
+        with patch('app.api.knowledge_api.qdrant', new=remote):
             for _ in range(2):
                 response = self.client.post('/knowledge/pdf', headers=self.admin,
                     data={"course_id": "python-intro", "lesson_id": "lists", "title": "Python lists"}, files={"file": ("course.pdf", pdf(), "application/pdf")})
@@ -309,7 +309,7 @@ class KnowledgeApiTests(ServiceCase):
         self.assertEqual(points[0], points[1])
         self.assertEqual(points[0][0]["payload"]["organization_id"], "default")
         self.assertIn(CONTENT, points[0][0]["payload"]["text"])
-        with patch('app.knowledge_api.settings', return_value=replace(KNOWLEDGE, pdf_upload_enabled=False)):
+        with patch('app.api.knowledge_api.settings', return_value=replace(KNOWLEDGE, pdf_upload_enabled=False)):
             response = self.client.post('/knowledge/pdf', headers=self.admin,
                 data={"course_id": "python-intro", "lesson_id": "lists", "title": "Python lists"}, files={"file": ("course.pdf", pdf())})
             self.assertEqual(response.status_code, 403)

@@ -8,16 +8,16 @@ from test_exam_generation import CONFIG, REQUEST, RESULT
 from unittest.mock import AsyncMock, patch
 import json
 
-from app.attempt_api import expire_attempts, now
-from app.database import SessionLocal
-from app.data_models import CourseExamAttempt, ProctorSession, StoredCourseExam
-from app.exam_generation import ExamRequest, generate_exam
-from app.knowledge_api import opened, sealed
+from app.api.attempt_api import expire_attempts, now
+from app.core.database import SessionLocal
+from app.models.data_models import CourseExamAttempt, ProctorSession, StoredCourseExam
+from app.services.exam_generation import ExamRequest, generate_exam
+from app.api.knowledge_api import opened, sealed
 
 
 class ExamDeliveryTests(ServiceCase):
     def setUp(self):
-        with patch('app.exam_generation.complete_json', new=AsyncMock(return_value=json.dumps(RESULT))):
+        with patch('app.services.exam_generation.complete_json', new=AsyncMock(return_value=json.dumps(RESULT))):
             assignment = asyncio.run(generate_exam(CONFIG, ExamRequest.model_validate({**REQUEST, 'candidate_id': uuid.uuid4().hex})))
         self.exam_id = assignment.exam.exam_id
         with SessionLocal() as db:

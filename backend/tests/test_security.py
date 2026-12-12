@@ -12,12 +12,12 @@ from sqlalchemy.orm.exc import StaleDataError
 from starlette.websockets import WebSocketDisconnect
 
 from test_helpers import ADMIN_KEY, ServiceCase
-from app.access_control import Principal, digest
-from app.settings import validate_settings
-from app.database import SessionLocal
-from app.data_models import AuditRecord, OutboxMessage, ProctorEvent, ProctorSession
-from app import session_api as proctor
-from app.evidence_storage import decrypt, evidence_root
+from app.core.access_control import Principal, digest
+from app.core.settings import validate_settings
+from app.core.database import SessionLocal
+from app.models.data_models import AuditRecord, OutboxMessage, ProctorEvent, ProctorSession
+from app.api import session_api as proctor
+from app.core.evidence_storage import decrypt, evidence_root
 
 
 class SecurityTests(ServiceCase):
@@ -185,7 +185,7 @@ class SecurityTests(ServiceCase):
         with patch.dict("os.environ", {"MAX_IMAGE_PIXELS": "100"}):
             with self.assertRaises(HTTPException):
                 proctor._decode_uploaded_image(large.tobytes())
-        with patch("app.request_limits.allowed", return_value=False):
+        with patch("app.core.request_limits.allowed", return_value=False):
             self.assertEqual(self.client.get("/sessions", headers=self.admin).status_code, 429)
 
     def test_camera_decoding_never_uses_runtime_format_installation(self):
@@ -220,7 +220,7 @@ class SecurityTests(ServiceCase):
         with self.assertRaises(WebSocketDisconnect):
             with self.client.websocket_connect("/ws/proctor", headers={**self.admin, "origin": "https://untrusted.example"}):
                 pass
-        from app.live_connections import ConnectionManager
+        from app.core.live_connections import ConnectionManager
         class Socket:
             def __init__(self):
                 self.messages = []

@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from test_helpers import ServiceCase
 from test_exam_generation import CONFIG, CONTENT, REQUEST, RESULT
-from app.exam_generation import CodeTestCase, ExamRequest, InvalidGeneratedExam, generate_exam
+from app.services.exam_generation import CodeTestCase, ExamRequest, InvalidGeneratedExam, generate_exam
 
 BASE = {"explanation": "The course describes lists as ordered, mutable collections.",
         "course_id": "python-intro", "source_quote": "A Python list is an ordered, mutable collection."}
@@ -44,7 +44,7 @@ class FormatGenerationTests(unittest.IsolatedAsyncioTestCase):
         for kind, raw in FORMATS.items():
             with self.subTest(kind=kind):
                 provider = AsyncMock(return_value=json.dumps(raw))
-                with patch("app.exam_generation.complete_json", new=provider):
+                with patch("app.services.exam_generation.complete_json", new=provider):
                     result = await generate_exam(CONFIG, ExamRequest.model_validate(request_for(kind)))
                 exam = result.exam.model_dump()
                 self.assertEqual(exam["exam_type"], kind)
@@ -66,7 +66,7 @@ class FormatGenerationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(exam["questions"][0]["sample_tests"][0]["expected_output"], "2\n")
 
     async def test_each_learner_receives_a_separate_exam_identifier(self):
-        with patch("app.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(FORMATS["theory"]))):
+        with patch("app.services.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(FORMATS["theory"]))):
             first = await generate_exam(CONFIG, ExamRequest.model_validate(request_for("theory", "learner-a")))
             second = await generate_exam(CONFIG, ExamRequest.model_validate(request_for("theory", "learner-b")))
         self.assertNotEqual(first.exam.exam_id, second.exam.exam_id)
@@ -75,7 +75,7 @@ class FormatGenerationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_wrong_format_output_is_rejected(self):
         for kind in ("theory", "fill_in_gap", "coding_lab"):
-            with patch("app.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(RESULT))):
+            with patch("app.services.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(RESULT))):
                 with self.subTest(kind=kind), self.assertRaises(InvalidGeneratedExam):
                     await generate_exam(CONFIG, ExamRequest.model_validate(request_for(kind)))
 
@@ -95,7 +95,7 @@ class FormatGenerationTests(unittest.IsolatedAsyncioTestCase):
             raw = copy.deepcopy(FORMATS[kind])
             raw["questions"][0].update(fields)
             with self.subTest(kind=kind, fields=list(fields)):
-                with patch("app.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(raw))):
+                with patch("app.services.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(raw))):
                     with self.assertRaises(InvalidGeneratedExam):
                         await generate_exam(CONFIG, ExamRequest.model_validate(request_for(kind)))
 
@@ -117,9 +117,9 @@ class FormatApiTests(ServiceCase):
         identifiers = set()
         for kind, raw in FORMATS.items():
             candidate = "learner-" + kind
-            with self.subTest(kind=kind), patch("app.exam_api.settings", return_value=CONFIG), \
-                    patch("app.exam_api.allowed", return_value=True), \
-                    patch("app.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(raw))):
+            with self.subTest(kind=kind), patch("app.api.exam_api.settings", return_value=CONFIG), \
+                    patch("app.api.exam_api.allowed", return_value=True), \
+                    patch("app.services.exam_generation.complete_json", new=AsyncMock(return_value=json.dumps(raw))):
                 response = self.client.post("/exams/generate", headers=self.admin, json=request_for(kind, candidate))
                 self.assertEqual(response.status_code, 200, response.text)
                 data = response.json()

@@ -1,6 +1,6 @@
 """Add encrypted frame windows and leased VLM advisory jobs."""
 from alembic import op
-from app.data_models import VlmFrame, VlmReview
+from app.models.data_models import VlmFrame, VlmReview
 
 revision = "0002_vlm_reviews"
 down_revision = "0001_secure_sessions"

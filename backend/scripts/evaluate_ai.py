@@ -9,8 +9,8 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.face_analysis import analyze_session_frame, extract_enrollment_embedding
-from app.session_api import _decode_uploaded_image
+from app.ml.face_analysis import analyze_session_frame, extract_enrollment_embedding
+from app.api.session_api import _decode_uploaded_image
 
 BINARY = ("camera_obstructed", "phone_detected", "book_detected", "identity_verified")
 CATEGORICAL = ("face_count", "head_status", "eye_status", "mouth_status")

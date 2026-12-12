@@ -10,9 +10,9 @@ import numpy as np
 
 from test_helpers import ServiceCase
 from test_context_rules import scene
-from app.database import SessionLocal
-from app.data_models import OutboxMessage, ProctorSession
-from app.movement_warnings import update_movement_warning
+from app.core.database import SessionLocal
+from app.models.data_models import OutboxMessage, ProctorSession
+from app.services.movement_warnings import update_movement_warning
 
 
 class MovementWarningTests(unittest.TestCase):
@@ -115,7 +115,7 @@ class MovementWarningApiTests(ServiceCase):
         _, image = cv2.imencode('.jpg', np.full((100, 220, 3), 128, dtype=np.uint8))
         start = datetime.utcnow()
         for index, side in enumerate(("Looking Left", "Looking Right", "Looking Left", "Looking Right", "Looking Left", "Looking Right")):
-            with patch("app.session_api.datetime", wraps=datetime) as clock, scene(pose=(0, -35 if side == "Looking Left" else 35, 0, side), mouth=0):
+            with patch("app.api.session_api.datetime", wraps=datetime) as clock, scene(pose=(0, -35 if side == "Looking Left" else 35, 0, side), mouth=0):
                 clock.utcnow.return_value = start + timedelta(seconds=index * 3)
                 challenge = self.client.post(path + '/frame-challenge', headers=auth).json()['challenge']
                 response = self.client.post(path + '/analyze-frame', headers={**auth, 'X-Frame-Challenge': challenge},

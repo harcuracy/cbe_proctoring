@@ -10,9 +10,9 @@ import numpy as np
 from test_helpers import ServiceCase
 from test_context_rules import scene
 from test_vlm import CONFIG, JPEG
-from app.database import SessionLocal
-from app.data_models import ProctorSession, VlmFrame
-from app.evidence_storage import encrypt
+from app.core.database import SessionLocal
+from app.models.data_models import ProctorSession, VlmFrame
+from app.core.evidence_storage import encrypt
 
 
 class EndpointSmokeTests(ServiceCase):
@@ -42,7 +42,7 @@ class EndpointSmokeTests(ServiceCase):
         challenge = self.client.post(path + "/frame-challenge", headers=auth).json()["challenge"]
         boxes = [SimpleNamespace(cls=[63], conf=[0.9], xyxy=[np.array(coords)])
                  for coords in ((10, 30, 70, 90), (75, 30, 115, 90))]
-        with scene(), patch.dict(os.environ, {"ENABLE_PHONE_DETECTION": "true"}), patch("app.object_detection._get_model") as model:
+        with scene(), patch.dict(os.environ, {"ENABLE_PHONE_DETECTION": "true"}), patch("app.ml.object_detection._get_model") as model:
             model.return_value.return_value = [SimpleNamespace(boxes=boxes)]
             response = self.client.post(path + "/analyze-frame",
                 headers={**auth, "X-Frame-Challenge": challenge},
@@ -139,7 +139,7 @@ class EndpointSmokeTests(ServiceCase):
                     image_encrypted=encrypt(JPEG.tobytes()).decode(),
                     created_at=now - timedelta(seconds=age)))
             db.commit()
-        with patch("app.vlm_api.settings", return_value=CONFIG):
+        with patch("app.api.vlm_api.settings", return_value=CONFIG):
             response = self.client.post(path, headers=self.admin)
             self.assertEqual(response.status_code, 202, response.text)
             review = response.json()

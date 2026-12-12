@@ -4,8 +4,8 @@ import json
 from unittest.mock import patch
 
 from test_helpers import ServiceCase
-from app.database import SessionLocal
-from app.data_models import OutboxMessage, ProctorSession
+from app.core.database import SessionLocal
+from app.models.data_models import OutboxMessage, ProctorSession
 from test_vlm import JPEG
 
 
@@ -87,7 +87,7 @@ class HeartbeatWarningTests(ServiceCase):
         session = self.create(scoring_config={"heartbeat_gap_points": 0})
         now = datetime.utcnow()
         self.age_camera(session, now)
-        with patch("app.session_api.datetime", wraps=datetime) as clock:
+        with patch("app.api.session_api.datetime", wraps=datetime) as clock:
             clock.utcnow.return_value = now
             first = self.client.post("/sessions/check-heartbeats?timeout_seconds=30", headers=self.admin).json()
             self.assertIn(session["session_id"], first["affected_session_ids"])

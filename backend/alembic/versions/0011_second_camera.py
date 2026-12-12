@@ -1,6 +1,6 @@
 """Scoped QR pairing and bounded second-camera evidence."""
 from alembic import op
-from app.data_models import SecondCamera
+from app.models.data_models import SecondCamera
 
 revision = "0011_second_camera"
 down_revision = "0010_default_exam_policy"

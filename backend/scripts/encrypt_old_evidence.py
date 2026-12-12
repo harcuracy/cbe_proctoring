@@ -3,10 +3,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.settings import validate_settings
-from app.database import SessionLocal
-from app.data_models import ProctorEvent
-from app.evidence_storage import evidence_root, safe_path, write_evidence
+from app.core.settings import validate_settings
+from app.core.database import SessionLocal
+from app.models.data_models import ProctorEvent
+from app.core.evidence_storage import evidence_root, safe_path, write_evidence
 
 validate_settings()
 count = 0

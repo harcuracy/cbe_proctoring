@@ -1,6 +1,6 @@
 """Keep visual detections pending until their own evidence is checked."""
 from alembic import op
-from app.data_models import VisualProposal
+from app.models.data_models import VisualProposal
 
 revision = "0003_visual_proposals"
 down_revision = "0002_vlm_reviews"

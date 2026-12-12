@@ -11,11 +11,11 @@ import numpy as np
 
 from test_helpers import ServiceCase
 import test_exam_delivery as delivery
-from app.attempt_api import now, expire_attempts
-from app.database import SessionLocal
-from app.data_models import CourseExamAttempt, ProctorSession, SecondCamera, VlmReview
-from app.evidence_storage import decrypt
-from app.second_camera_api import ice_servers
+from app.api.attempt_api import now, expire_attempts
+from app.core.database import SessionLocal
+from app.models.data_models import CourseExamAttempt, ProctorSession, SecondCamera, VlmReview
+from app.core.evidence_storage import decrypt
+from app.api.second_camera_api import ice_servers
 
 _, JPEG = cv2.imencode('.jpg', np.full((200, 300, 3), 128, dtype=np.uint8))
 
@@ -175,7 +175,7 @@ class SecondCameraTests(ServiceCase):
             self.assertIsNone(db.get(SecondCamera, self.pair_id))
 
     def test_rate_limit_and_ephemeral_turn_credentials_do_not_expose_secret(self):
-        with patch('app.second_camera_api.allowed', return_value=False):
+        with patch('app.api.second_camera_api.allowed', return_value=False):
             response = self.client.post(self.root + '/pair', headers=self.headers, json={'client_id': self.client_id})
         self.assertEqual(response.status_code, 429)
         with patch.dict('os.environ', {'SECOND_CAMERA_TURN_URLS': 'turns:relay.example:5349', 'SECOND_CAMERA_TURN_SECRET': 'private-turn-secret'}):

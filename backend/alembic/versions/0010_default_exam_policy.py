@@ -1,6 +1,6 @@
 """Organization-wide defaults for newly issued exams."""
 from alembic import op
-from app.data_models import OrganizationExamPolicy
+from app.models.data_models import OrganizationExamPolicy
 
 revision = "0010_default_exam_policy"
 down_revision = "0009_exam_policy_points"

@@ -17,13 +17,13 @@ from test_helpers import ServiceCase
 from test_course_knowledge import KNOWLEDGE, SCOPE
 import test_course_knowledge as knowledge_tests
 from test_exam_generation import CONFIG, RESULT
-from app import generation_jobs, question_registry
-from app.database import SessionLocal
-from app.data_models import (ExamGenerationJob, LearnerCourseProgress, LearnerQuestionHistory,
+from app.services import generation_jobs, question_registry
+from app.core.database import SessionLocal
+from app.models.data_models import (ExamGenerationJob, LearnerCourseProgress, LearnerQuestionHistory,
                              OrganizationQuestion, StoredCourseExam)
-from app.knowledge_api import KnowledgeExamRequest, fingerprint, generate_and_save, sealed
-from app.knowledge_provider import embedding_signature
-from app.vlm_provider import ProviderError
+from app.api.knowledge_api import KnowledgeExamRequest, fingerprint, generate_and_save, sealed
+from app.services.knowledge_provider import embedding_signature
+from app.services.vlm_provider import ProviderError
 
 
 class CapacityCase(ServiceCase):
@@ -39,11 +39,11 @@ class CapacityCase(ServiceCase):
         env.start(); self.addCleanup(env.stop)
         knowledge_tests.KnowledgeApiTests.setUp(self)
         self.config = replace(KNOWLEDGE, reuse_policy="organization", question_collection="used_questions")
-        self.mocks["app.knowledge_api.settings"].return_value = self.config
+        self.mocks["app.api.knowledge_api.settings"].return_value = self.config
         self.points = {}
-        contexts = [patch("app.question_registry.check_collection", new=AsyncMock(return_value={"connected": True})),
-                    patch("app.question_registry.qdrant", new=AsyncMock(side_effect=self.remote)),
-                    patch("app.generation_jobs.exam_settings", return_value=CONFIG)]
+        contexts = [patch("app.services.question_registry.check_collection", new=AsyncMock(return_value={"connected": True})),
+                    patch("app.services.question_registry.qdrant", new=AsyncMock(side_effect=self.remote)),
+                    patch("app.services.generation_jobs.exam_settings", return_value=CONFIG)]
         for context in contexts:
             context.start(); self.addCleanup(context.stop)
         self.addCleanup(self.remove_jobs)
@@ -99,7 +99,7 @@ class GlobalQuestionTests(CapacityCase):
         self.assertEqual(len(self.points), 1)
 
     def test_historical_questions_are_backfilled_before_generation(self):
-        with patch("app.knowledge_api.settings", return_value=KNOWLEDGE):
+        with patch("app.api.knowledge_api.settings", return_value=KNOWLEDGE):
             self.assertEqual(self.generate().status_code, 200)
         self.candidate = "returning-" + uuid.uuid4().hex; self.save_scope()
         self.assertEqual(self.generate().status_code, 409)
@@ -117,11 +117,11 @@ class GlobalQuestionTests(CapacityCase):
             self.assertEqual(db.query(StoredCourseExam).filter_by(organization_id=self.organization).count(), 0)
 
     def test_final_recheck_stops_race_and_unavailable_index_cannot_publish(self):
-        with patch("app.question_registry.matches", new=AsyncMock(side_effect=[False, True])):
+        with patch("app.services.question_registry.matches", new=AsyncMock(side_effect=[False, True])):
             response = self.generate()
             self.assertEqual(response.status_code, 409)
             self.assertEqual(response.headers["retry-after"], "3")
-        with patch("app.question_registry.write", new=AsyncMock(side_effect=ProviderError("index_offline", True))):
+        with patch("app.services.question_registry.write", new=AsyncMock(side_effect=ProviderError("index_offline", True))):
             self.assertEqual(self.generate().status_code, 503)
         with SessionLocal() as db:
             self.assertEqual(db.query(StoredCourseExam).filter_by(organization_id=self.organization).count(), 0)
@@ -135,7 +135,7 @@ class GlobalQuestionTests(CapacityCase):
 
         async def run():
             barrier, arrived = asyncio.Event(), []
-            from app.exam_generation import generate_exam as real_generate
+            from app.services.exam_generation import generate_exam as real_generate
             async def generate(*args, **kwargs):
                 arrived.append(True)
                 if len(arrived) == 2: barrier.set()
@@ -145,7 +145,7 @@ class GlobalQuestionTests(CapacityCase):
                 with SessionLocal() as db:
                     return await generate_and_save(KnowledgeExamRequest(candidate_id=candidate,
                         course_ids=["python-intro"], question_count=1), SimpleNamespace(organization_id=self.organization), db)
-            with patch("app.knowledge_api.generate_exam", new=AsyncMock(side_effect=generate)):
+            with patch("app.api.knowledge_api.generate_exam", new=AsyncMock(side_effect=generate)):
                 return await asyncio.gather(one(self.candidate), one(other), return_exceptions=True)
         results = asyncio.run(run())
         self.assertEqual(sum(isinstance(result, HTTPException) and result.status_code == 409 for result in results), 1, repr(results))
@@ -155,7 +155,7 @@ class GlobalQuestionTests(CapacityCase):
     def test_embedding_change_requires_explicit_migration_and_question_collection_is_separate(self):
         self.assertEqual(self.generate().status_code, 200)
         self.candidate = "new-" + uuid.uuid4().hex; self.save_scope()
-        self.mocks["app.knowledge_api.settings"].return_value = replace(self.config, embedding_model="changed")
+        self.mocks["app.api.knowledge_api.settings"].return_value = replace(self.config, embedding_model="changed")
         self.assertEqual(self.generate().status_code, 409)
         with self.assertRaises(HTTPException):
             question_registry.index_config(replace(self.config, question_collection=self.config.collection))
@@ -204,14 +204,14 @@ class GenerationJobTests(CapacityCase):
 
     def test_transient_failure_retries_and_insufficient_content_fails_without_exam(self):
         job = self.submit()
-        with patch("app.generation_jobs.generate_and_save", new=AsyncMock(side_effect=HTTPException(503, "Temporary outage"))):
+        with patch("app.services.generation_jobs.generate_and_save", new=AsyncMock(side_effect=HTTPException(503, "Temporary outage"))):
             asyncio.run(generation_jobs.process_one())
         with SessionLocal() as db:
             row = db.get(ExamGenerationJob, job["job_id"])
             self.assertEqual(row.status, "queued")
             self.assertGreater(row.available_at, datetime.utcnow())
             row.available_at = datetime.utcnow() - timedelta(seconds=1); db.commit()
-        with patch("app.generation_jobs.generate_and_save", new=AsyncMock(side_effect=HTTPException(409, "Add more approved material"))):
+        with patch("app.services.generation_jobs.generate_and_save", new=AsyncMock(side_effect=HTTPException(409, "Add more approved material"))):
             asyncio.run(generation_jobs.process_one())
         result = self.client.get("/knowledge/generation-jobs/" + job["job_id"], headers=self.admin).json()
         self.assertEqual(result["status"], "failed")
@@ -232,8 +232,8 @@ class GenerationJobTests(CapacityCase):
             self.assertEqual(response.status_code, 202, response.text)
             ids.update(item["job_id"] for item in response.json()["items"])
         self.assertEqual(len(ids), 1000)
-        self.mocks["app.exam_generation.complete_json"].assert_not_awaited()
-        with patch("app.generation_jobs.MAX_PENDING_PER_ORGANIZATION", 1000):
+        self.mocks["app.services.exam_generation.complete_json"].assert_not_awaited()
+        with patch("app.services.generation_jobs.MAX_PENDING_PER_ORGANIZATION", 1000):
             full = self.client.post("/knowledge/generation-jobs", headers=self.admin, json=self.request())
             self.assertEqual(full.status_code, 429)
         out_of_scope = self.request(course_ids=["unearned-course"])
@@ -243,7 +243,7 @@ class GenerationJobTests(CapacityCase):
 class LearnerRetakeTests(CapacityCase):
     def setUp(self):
         super().setUp()
-        self.mocks["app.knowledge_api.settings"].return_value = KNOWLEDGE
+        self.mocks["app.api.knowledge_api.settings"].return_value = KNOWLEDGE
 
     def test_retake_after_two_weeks_requires_new_question_and_other_learners_can_overlap(self):
         first = self.submit()
@@ -257,7 +257,7 @@ class LearnerRetakeTests(CapacityCase):
         fresh["questions"][0].update(question="Which index bounds starting value is taught for a nonempty list?",
             options=["Zero", "One", "Two", "Minus one"], correct_option_index=0,
             explanation="List indexes start at zero.", source_quote="List indexes start at zero.")
-        self.mocks["app.exam_generation.complete_json"].return_value = json.dumps(fresh)
+        self.mocks["app.services.exam_generation.complete_json"].return_value = json.dumps(fresh)
         retake = self.submit()
         asyncio.run(generation_jobs.process_one())
         result = self.client.get("/knowledge/generation-jobs/" + retake["job_id"], headers=self.admin).json()
@@ -279,7 +279,7 @@ class LearnerRetakeTests(CapacityCase):
             self.assertEqual(db.query(LearnerQuestionHistory).filter_by(organization_id=self.organization).count(), 3)
 
     def test_default_configuration_protects_each_learner_without_requiring_global_index(self):
-        from app.knowledge_config import settings
+        from app.services.knowledge_config import settings
         with patch.dict(os.environ, {}, clear=True):
             config = settings()
         self.assertEqual(config.reuse_policy, "learner")
@@ -290,7 +290,7 @@ class RegistryTransportTests(unittest.IsolatedAsyncioTestCase):
     async def test_unscoped_vector_result_is_rejected(self):
         config = replace(KNOWLEDGE, question_collection="used_questions")
         payload = {"organization_id": "wrong-school", "embedding_signature": embedding_signature(config)}
-        with patch("app.question_registry.qdrant", new=AsyncMock(return_value={"result": {"points": [{"score": .99, "payload": payload}]}})):
+        with patch("app.services.question_registry.qdrant", new=AsyncMock(return_value={"result": {"points": [{"score": .99, "payload": payload}]}})):
             with self.assertRaises(ProviderError):
                 await question_registry.matches(config, "expected-school", [[1, 0, 0]])
 
@@ -298,7 +298,7 @@ class RegistryTransportTests(unittest.IsolatedAsyncioTestCase):
         config = replace(KNOWLEDGE, question_collection="used_questions")
         calls = AsyncMock(return_value={"result": {"status": "completed"}})
         check = AsyncMock(side_effect=[ProviderError("not_found", status_code=404), {"connected": True}])
-        with patch("app.question_registry.qdrant", new=calls), patch("app.question_registry.check_collection", new=check):
+        with patch("app.services.question_registry.qdrant", new=calls), patch("app.services.question_registry.check_collection", new=check):
             self.assertTrue((await question_registry.initialize(config))["ready"])
         self.assertEqual(calls.await_count, 3)
         for call in calls.call_args_list:
@@ -309,7 +309,7 @@ class RegistryMigrationTests(unittest.TestCase):
     def test_existing_learner_history_backfills_once_per_organization_and_question(self):
         from pathlib import Path
         from sqlalchemy import create_engine, select
-        from app.knowledge_api import opened
+        from app.api.knowledge_api import opened
         engine = create_engine("sqlite://")
         with engine.begin() as connection:
             StoredCourseExam.__table__.create(connection)

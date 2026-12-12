@@ -3,10 +3,10 @@ from datetime import datetime, timedelta
 import uuid
 
 from test_helpers import ServiceCase
-from app.access_control import Principal, managed_key_active
-from app.api_permissions import TENANT_PERMISSIONS
-from app.database import SessionLocal
-from app.data_models import AuditRecord
+from app.core.access_control import Principal, managed_key_active
+from app.core.api_permissions import TENANT_PERMISSIONS
+from app.core.database import SessionLocal
+from app.models.data_models import AuditRecord
 
 
 class TenantProvisioningTests(ServiceCase):

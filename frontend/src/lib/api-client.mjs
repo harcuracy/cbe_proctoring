@@ -85,12 +85,45 @@ export async function decryptExamDraft(fileText, adminKey) {
   }
 }
 
+const pendingFrameChallenges = new Map();
+
+export function clearFrameChallenge(path) {
+  if (path === undefined) pendingFrameChallenges.clear();
+  else pendingFrameChallenges.delete(path);
+}
+
 export async function analyzeFrame(request, path, frame) {
-  // Each upload gets a new challenge. Mutations are never automatically retried.
-  const {data} = await request(`${path}/frame-challenge`, {method: 'POST'});
-  const body = new FormData();
-  body.append('frame', frame, 'test-frame.jpg');
-  return request(`${path}/analyze-frame`, {method: 'POST', body, headers: {'X-Frame-Challenge': data.challenge}});
+  const upload = async (challenge) => {
+    const body = new FormData();
+    body.append('frame', frame, 'test-frame.jpg');
+    return request(`${path}/analyze-frame`, {method: 'POST', body, headers: {'X-Frame-Challenge': challenge}});
+  };
+  const cached = pendingFrameChallenges.get(path);
+  pendingFrameChallenges.delete(path);
+  let result;
+  if (cached && cached.expiresAt - Date.now() > 2000) {
+    try {
+      result = await upload(cached.challenge);
+    } catch (err) {
+      if (err?.status !== 409) throw err;
+      const {data} = await request(`${path}/frame-challenge`, {method: 'POST'});
+      result = await upload(data.challenge);
+    }
+  } else {
+    // Each upload gets a new challenge. Mutations are never automatically retried.
+    const {data} = await request(`${path}/frame-challenge`, {method: 'POST'});
+    result = await upload(data.challenge);
+  }
+  const next = result?.data?.next_frame_challenge;
+  if (next) {
+    const parsed = Date.parse(result.data.next_frame_challenge_expires_at || '');
+    const expiresAt = Number.isFinite(parsed) ? parsed : Date.now() + 25000;
+    if (pendingFrameChallenges.size >= 32) {
+      pendingFrameChallenges.delete(pendingFrameChallenges.keys().next().value);
+    }
+    pendingFrameChallenges.set(path, {challenge: next, expiresAt});
+  }
+  return result;
 }
 
 // Browser speech only; no provider key or external audio API is involved.

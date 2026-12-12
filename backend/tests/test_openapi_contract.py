@@ -4,10 +4,10 @@ from unittest.mock import patch
 
 from test_helpers import ServiceCase
 import test_exam_delivery as delivery
-from app.attempt_api import AttemptIssued
+from app.api.attempt_api import AttemptIssued
 from app.main import app
-from app.openapi_contract import ADMIN_ONLY
-from app.settings import origins
+from app.core.openapi_contract import ADMIN_ONLY
+from app.core.settings import origins
 
 
 class OpenAPIContractTests(ServiceCase):
@@ -86,7 +86,7 @@ class OpenAPIContractTests(ServiceCase):
             'Access-Control-Request-Headers': 'x-session-token,x-frame-challenge,content-type'})
         self.assertEqual(preflight.status_code, 200, preflight.text)
         self.assertEqual(preflight.headers['access-control-allow-origin'], origin)
-        with patch('app.request_limits.allowed', return_value=False):
+        with patch('app.core.request_limits.allowed', return_value=False):
             limited = self.client.get('/capabilities', headers={'Origin': origin})
         self.assertEqual(limited.status_code, 429)
         self.assertEqual(limited.json(), {'detail': 'Request rate limit exceeded'})
@@ -102,7 +102,7 @@ class OpenAPIContractTests(ServiceCase):
     def test_attempt_signal_rate_limit_includes_retry_after(self):
         delivery.ExamDeliveryTests.setUp(self)
         delivery.ExamDeliveryTests.start(self)
-        with patch('app.attempt_api.allowed', return_value=False):
+        with patch('app.api.attempt_api.allowed', return_value=False):
             result = delivery.ExamDeliveryTests.signal(self)
         self.assertEqual(result.status_code, 429)
         self.assertEqual(result.headers['retry-after'], '60')

@@ -1,7 +1,7 @@
 """Persist trusted study scope, generated exams and learner question history."""
 from alembic import op
 
-from app.data_models import ExamGenerationLease, LearnerCourseProgress, LearnerQuestionHistory, StoredCourseExam
+from app.models.data_models import ExamGenerationLease, LearnerCourseProgress, LearnerQuestionHistory, StoredCourseExam
 
 revision = "0006_course_knowledge"
 down_revision = "0005_demo_attempts"

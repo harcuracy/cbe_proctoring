@@ -179,9 +179,9 @@ async function equipment() {
 async function cameraFrame() {
   const video = $('candidate-camera');
   if (!liveTrack(media, 'video') || video.readyState < 2) throw new Error('Waiting for a live camera picture.');
-  const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480;
-  canvas.getContext('2d').drawImage(video, 0, 0, 640, 480);
-  const frame = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+  const canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 360;
+  canvas.getContext('2d').drawImage(video, 0, 0, 480, 360);
+  const frame = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.72));
   const {data} = await analyzeFrame(request, `/sessions/${attempt.session_id}`, frame);
   if (data.face_count !== 1 && !joined) throw new Error('The camera must show exactly one face before the exam starts.');
   lastCameraAt = performance.now();
@@ -232,7 +232,7 @@ async function frames() {
     if (dirty && canAnswer()) await save();
     await queue(cameraFrame);
   } catch (error) { interrupt(`Camera check failed: ${error.message}`); }
-  if (active()) frameTimer = setTimeout(frames, 3000);
+  if (active()) frameTimer = setTimeout(frames, 1200);
 }
 function runtime() {
   joined = true;

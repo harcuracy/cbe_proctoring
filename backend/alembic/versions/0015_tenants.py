@@ -1,6 +1,6 @@
 """Provisioned isolated tenants with independent organization scopes."""
 from alembic import op
-from app.data_models import Tenant
+from app.models.data_models import Tenant
 
 revision = "0015_tenants"
 down_revision = "0014_managed_api_keys"

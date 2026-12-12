@@ -9,9 +9,9 @@ import numpy as np
 from test_helpers import ServiceCase
 import test_exam_delivery as delivery
 from test_context_rules import scene
-from app.attempt_api import camera_policy, now
-from app.database import SessionLocal
-from app.data_models import CourseExamAttempt, ProctorSession
+from app.api.attempt_api import camera_policy, now
+from app.core.database import SessionLocal
+from app.models.data_models import CourseExamAttempt, ProctorSession
 
 
 class ExamPolicyTests(ServiceCase):
@@ -116,7 +116,7 @@ class ExamPolicyTests(ServiceCase):
         _, image = cv2.imencode('.jpg', np.full((100, 220, 3), 128, dtype=np.uint8))
         path = f"/sessions/{self.issued['session_id']}"
         for seconds in (0, 3, 6):
-            with patch('app.session_api.datetime', wraps=datetime) as clock, scene(pose=(0, -35, 0, 'Looking Left'), mouth=0):
+            with patch('app.api.session_api.datetime', wraps=datetime) as clock, scene(pose=(0, -35, 0, 'Looking Left'), mouth=0):
                 clock.utcnow.return_value = self.origin + timedelta(seconds=seconds)
                 challenge = self.client.post(path + '/frame-challenge', headers=self.headers).json()['challenge']
                 response = self.client.post(path + '/analyze-frame', headers={**self.headers, 'X-Frame-Challenge': challenge},

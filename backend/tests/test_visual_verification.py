@@ -10,12 +10,12 @@ import cv2
 from test_helpers import ServiceCase
 from test_context_rules import scene
 from test_vlm import CONFIG, IMAGE, JPEG, ASSESSMENT, packet as context_packet
-from app import face_analysis
-from app.database import SessionLocal
-from app.data_models import ProctorSession, ProctorEvent, VisualProposal, VlmReview, VlmFrame
-from app.evidence_storage import decrypt, encrypt
-from app.vlm_jobs import claim_job, finish_job, process_one, maintain_jobs
-from app.vlm_provider import ProviderError
+from app.ml import face_analysis
+from app.core.database import SessionLocal
+from app.models.data_models import ProctorSession, ProctorEvent, VisualProposal, VlmReview, VlmFrame
+from app.core.evidence_storage import decrypt, encrypt
+from app.services.vlm_jobs import claim_job, finish_job, process_one, maintain_jobs
+from app.services.vlm_provider import ProviderError
 
 
 class VisualVerificationTests(ServiceCase):
@@ -48,7 +48,7 @@ class VisualVerificationTests(ServiceCase):
             db.commit()
 
     def request_review(self, session, config=CONFIG, now=None):
-        with patch("app.vlm_api.settings", return_value=config), patch("app.vlm_api.datetime", wraps=datetime) as clock:
+        with patch("app.api.vlm_api.settings", return_value=config), patch("app.api.vlm_api.datetime", wraps=datetime) as clock:
             clock.utcnow.return_value = now or datetime.utcnow()
             return self.client.post(f"/sessions/{session['session_id']}/vlm-reviews", headers=self.admin)
 
@@ -59,7 +59,7 @@ class VisualVerificationTests(ServiceCase):
         path, auth = f"/sessions/{session['session_id']}", self.token(session)
         challenge = self.client.post(path + "/frame-challenge", headers=auth).json()["challenge"]
         _, encoded = cv2.imencode(".jpg", image)
-        with scene(pose=(0, 0, 0, "Straight"), gaze=0.5, mouth=0, objects=objects), patch("app.vlm_jobs.settings", return_value=config or replace(CONFIG, enabled=enabled)):
+        with scene(pose=(0, 0, 0, "Straight"), gaze=0.5, mouth=0, objects=objects), patch("app.services.vlm_jobs.settings", return_value=config or replace(CONFIG, enabled=enabled)):
             response = self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": challenge}, files={"frame": ("test.jpg", encoded.tobytes(), "image/jpeg")})
         self.assertEqual(response.status_code, 200, response.text)
         data = response.json()
@@ -75,7 +75,7 @@ class VisualVerificationTests(ServiceCase):
     def test_detector_evidence_needs_no_ai_call_and_human_can_accept_it(self):
         session = self.create()
         provider = AsyncMock()
-        with patch("app.vlm_graph.describe_frames", new=provider):
+        with patch("app.services.vlm_graph.describe_frames", new=provider):
             first = self.upload(session, request_review=False)
             with patch.object(face_analysis, "COOLDOWN_SECONDS", 0):
                 second = self.upload(session, request_review=False)
@@ -117,7 +117,7 @@ class VisualVerificationTests(ServiceCase):
         return {**ASSESSMENT, "findings": [], "proposal_checks": checks, **overrides}
 
     def complete(self, packet, result=None, config=CONFIG):
-        with patch("app.vlm_graph.describe_frames", new=AsyncMock(return_value=json.dumps(result or self.result(packet)))):
+        with patch("app.services.vlm_graph.describe_frames", new=AsyncMock(return_value=json.dumps(result or self.result(packet)))):
             self.assertTrue(asyncio.run(process_one(config)))
 
     def test_single_image_is_pending_until_its_own_check_then_scores_once(self):
@@ -161,7 +161,7 @@ class VisualVerificationTests(ServiceCase):
         with scene():
             analysis = face_analysis.analyze_session_frame(IMAGE, None, None, {}, datetime.utcnow())
         analysis.update(triggered_events=[("identity_mismatch", "Identity similarity below threshold", 15)], observations=[], observation_events=[])
-        with patch("app.session_api.analyze_session_frame", return_value=analysis):
+        with patch("app.api.session_api.analyze_session_frame", return_value=analysis):
             uploaded = self.upload(session, ())
         self.assertEqual(uploaded["suspicious_score"], 0)
         self.assertEqual(self.proposals(session)[0]["status"], "human_required")
@@ -170,7 +170,7 @@ class VisualVerificationTests(ServiceCase):
 
     def test_optional_queue_failure_leaves_visual_proposal_unscored_with_evidence(self):
         session = self.create()
-        with patch("app.vlm_jobs.capture_for_review", side_effect=RuntimeError("queue unavailable")):
+        with patch("app.services.vlm_jobs.capture_for_review", side_effect=RuntimeError("queue unavailable")):
             uploaded = self.upload(session)
         self.assertEqual(uploaded["vlm_status"], "unavailable")
         self.assertEqual(uploaded["suspicious_score"], 0)
@@ -252,7 +252,7 @@ class VisualVerificationTests(ServiceCase):
     def test_provider_failure_is_unavailable_and_unscored(self):
         session = self.create()
         uploaded = self.upload(session)
-        with patch("app.vlm_graph.describe_frames", new=AsyncMock(side_effect=ProviderError("provider_timeout", True))):
+        with patch("app.services.vlm_graph.describe_frames", new=AsyncMock(side_effect=ProviderError("provider_timeout", True))):
             self.assertTrue(asyncio.run(process_one(replace(CONFIG, max_attempts=1))))
         self.assertEqual(self.proposals(session)[0]["status"], "unavailable")
         self.assertEqual(self.status(session)["suspicious_score"], 0)

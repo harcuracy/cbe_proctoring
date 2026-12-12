@@ -6,9 +6,9 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import settings as service_settings  # Load the private environment first.
-from app.exam_generation import ExamRequest, InvalidGeneratedExam, generate_exam, settings
-from app.vlm_provider import ProviderError
+from app.core import settings as service_settings  # Load the private environment first.
+from app.services.exam_generation import ExamRequest, InvalidGeneratedExam, generate_exam, settings
+from app.services.vlm_provider import ProviderError
 
 
 async def main():

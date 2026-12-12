@@ -16,22 +16,22 @@ from sqlalchemy.orm.exc import StaleDataError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Response
 
-from app.settings import SERVICE_DIR, origins, production, validate_settings
-from app.live_connections import manager
-from app.access_control import authorize
-from app.database import engine
-from app.cleanup_jobs import heartbeat_tick, retention_tick
-from app import session_api, live_api, vlm_api, proposal_api, exam_api, demo_exam_api, knowledge_api, attempt_api, second_camera_api
-from app.vlm_jobs import worker as vlm_worker
-from app.generation_jobs import router as generation_job_router, worker as exam_worker, worker_count
-from app.request_limits import RuntimeMiddleware, redis_client
-from app.evidence_storage import evidence_root
-from app.openapi_contract import install_openapi
-from app.curriculum import router as curriculum_router
-from app.performance_api import router as performance_router
-from app.api_key_api import router as api_key_router
-from app.tenant_api import router as tenant_router
-from app.api_permissions import api_key_permission_context
+from app.core.settings import SERVICE_DIR, origins, production, validate_settings
+from app.core.live_connections import manager
+from app.core.access_control import authorize
+from app.core.database import engine
+from app.services.cleanup_jobs import heartbeat_tick, retention_tick
+from app.api import session_api, live_api, vlm_api, proposal_api, exam_api, demo_exam_api, knowledge_api, attempt_api, second_camera_api
+from app.services.vlm_jobs import worker as vlm_worker
+from app.services.generation_jobs import router as generation_job_router, worker as exam_worker, worker_count
+from app.core.request_limits import RuntimeMiddleware, redis_client
+from app.core.evidence_storage import evidence_root
+from app.core.openapi_contract import install_openapi
+from app.services.curriculum import router as curriculum_router
+from app.api.performance_api import router as performance_router
+from app.api.api_key_api import router as api_key_router
+from app.api.tenant_api import router as tenant_router
+from app.core.api_permissions import api_key_permission_context
 
 try:
     from scalar_fastapi import Theme, get_scalar_api_reference
@@ -64,11 +64,11 @@ async def periodically(function, interval):
 
 
 def preload_models():
-    from app.glasses_detection import enabled as glasses_enabled, _get_model as glasses_model
+    from app.ml.glasses_detection import enabled as glasses_enabled, _get_model as glasses_model
     if glasses_enabled():
         glasses_model()
     if os.getenv("ENABLE_PHONE_DETECTION", "true").lower() == "true":
-        from app.object_detection import _get_model
+        from app.ml.object_detection import _get_model
         _get_model()
 
 
@@ -227,9 +227,9 @@ def metrics(x_api_key: str | None = Header(None)):
 
 @app.get("/capabilities")
 def capabilities():
-    from app.vlm_config import settings as vlm_settings
+    from app.services.vlm_config import settings as vlm_settings
     vlm = vlm_settings()
-    from app.glasses_detection import enabled as glasses_enabled, parameters as glasses_parameters
+    from app.ml.glasses_detection import enabled as glasses_enabled, parameters as glasses_parameters
     glasses_threshold, glasses_minimum = glasses_parameters()
     vlm_info = {"enabled": vlm.enabled, "review_mode": "admin_requested", "automatic_reviews_enabled": False, "vlm_required": False, "orchestration": "langgraph", "visual_verification_required": True, "human_decision_required": True, "providers": ["gemini", "runpod", "openai"], "inputs": "exact visual proposal images with optional sampled context; no audio or continuous video", "limits": "VLM support can admit predefined visual review points, never determine cheating or terminate an exam; uncertain/failed checks remain unscored; identity requires human review"}
     return {"controlled_exam_delivery": {"entry": "/exam.html", "api": "/exam-attempts", "policy": "admin-configured voice/focus counts, sustained direction warnings, policy-point limits and monitoring deadlines can close or submit saved answers for review without grading", "voice": "local browser Silero VAD; no microphone audio uploaded; speaker identity not established", "browser_limits": "no OS lockdown or attestation; phone/tablet checks are heuristic"}, "vlm": vlm_info, "glasses_detection": {"enabled": glasses_enabled(), "local_inference": True, "model": "glasses-detector/anyglasses-shufflenet-v1.0.0", "score_threshold": glasses_threshold, "minimum_face_pixels": glasses_minimum, "scope": "selected foreground face", "smart_glasses_identification": False, "default_allowed": True, "requires_vlm": False}, "decision_mode": "human_review", "identity": "admin-reviewed enrollment plus experimental geometric/image similarity", "liveness_detection": False, "mouth_and_gaze": "single-frame observations stay neutral; opt-in sustained direction warnings can add separate admin-assigned exam policy points; concentration and intent are not established; mouth movement never scores", "exam_policy": "shared rooms and writing permitted by default; books configurable; no writing time limit", "person_roles": "not inferred from face position, size or appearance", "observations": "separate zero-point observation_ events sampled at most once per type per 30 seconds; frame responses include current observations", "upload_replay_protection": "single-use 30-second challenges; does not attest to physical camera origin", "browser_telemetry": "untrusted client reports; controlled attempts monitor local voice activity and focus/fullscreen; no OS lockdown, speaker attribution or reliable monitor/devtools detection", "evidence": "encrypted observation/review-signal JPEG snapshots and opt-in VLM frame sequences; not continuous video", "detection_validation": "requires representative field evaluation before real exam decisions"}

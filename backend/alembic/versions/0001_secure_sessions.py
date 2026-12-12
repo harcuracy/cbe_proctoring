@@ -11,9 +11,9 @@ depends_on = None
 
 
 def upgrade():
-    from app.database import Base
-    import app.data_models
-    from app.access_control import digest
+    from app.core.database import Base
+    import app.models.data_models
+    from app.core.access_control import digest
     connection = op.get_bind()
     existing_tables = sa.inspect(connection).get_table_names()
     Base.metadata.create_all(bind=connection)

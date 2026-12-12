@@ -1,6 +1,6 @@
 """Individually scoped, expiring and revocable integration keys."""
 from alembic import op
-from app.data_models import ManagedApiKey
+from app.models.data_models import ManagedApiKey
 
 revision = "0014_managed_api_keys"
 down_revision = "0013_learning_performance"

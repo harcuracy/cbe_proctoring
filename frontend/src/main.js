@@ -635,7 +635,7 @@ async function captureFrameBlob() {
     }
     const rawW = video.videoWidth || 640;
     const rawH = video.videoHeight || 480;
-    const scale = Math.min(1, 640 / rawW, 480 / rawH);
+    const scale = Math.min(1, 480 / rawW, 360 / rawH);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(16, Math.round(rawW * scale));
     canvas.height = Math.max(16, Math.round(rawH * scale));
@@ -645,7 +645,7 @@ async function captureFrameBlob() {
       canvas.toBlob((blob) => {
         if (blob) resolve(blob);
         else reject(new Error('Could not encode video frame.'));
-      }, 'image/jpeg', 0.85);
+      }, 'image/jpeg', 0.75);
     });
   }
   if (state.uploadedFile) {
@@ -688,7 +688,7 @@ async function runSingleAnalysis() {
     }
   } finally {
     state.inFlight = false;
-    setPill('loop-state', state.loopActive ? 'Live analysis · 3s' : 'Analysis paused', state.loopActive ? 'live' : '');
+    setPill('loop-state', state.loopActive ? 'Live analysis · 1.2s' : 'Analysis paused', state.loopActive ? 'live' : '');
   }
 }
 
@@ -709,13 +709,13 @@ function startAnalysisLoop() {
   state.loopActive = true;
   $('start-loop').disabled = true;
   $('stop-loop').disabled = false;
-  setPill('loop-state', 'Live analysis · 3s', 'live');
+  setPill('loop-state', 'Live analysis · 1.2s', 'live');
 
   const tick = async () => {
     if (!state.loopActive) return;
     await runSingleAnalysis();
     if (state.loopActive) {
-      state.loopTimer = window.setTimeout(tick, 3000);
+      state.loopTimer = window.setTimeout(tick, 1200);
     }
   };
   tick();

@@ -7,9 +7,9 @@ import cv2
 import numpy as np
 
 from test_helpers import ServiceCase
-from app.data_models import DemoAttempt, ProctorSession
-from app.database import SessionLocal
-from app.demo_exam_api import EXAM_ID, QUESTIONS, expire_demo_attempts
+from app.models.data_models import DemoAttempt, ProctorSession
+from app.core.database import SessionLocal
+from app.api.demo_exam_api import EXAM_ID, QUESTIONS, expire_demo_attempts
 
 
 class DemoExamTests(ServiceCase):
@@ -17,7 +17,7 @@ class DemoExamTests(ServiceCase):
         self.flags = patch.dict(os.environ, {"DEMO_EXAMS_ENABLED": "true"})
         self.flags.start()
         self.addCleanup(self.flags.stop)
-        self.rate = patch("app.demo_exam_api.allowed", return_value=True)
+        self.rate = patch("app.api.demo_exam_api.allowed", return_value=True)
         self.rate.start()
         self.addCleanup(self.rate.stop)
 
@@ -127,7 +127,7 @@ class DemoExamTests(ServiceCase):
         self.assertEqual(self.save(demo, {"q1": 1}).status_code, 409)
 
     def test_demo_endpoints_are_disabled_in_production_and_without_opt_in(self):
-        with patch("app.demo_exam_api.production", return_value=True):
+        with patch("app.api.demo_exam_api.production", return_value=True):
             self.assertEqual(self.client.post("/demo-exams", json={}).status_code, 404)
         with patch.dict(os.environ, {"DEMO_EXAMS_ENABLED": "false"}):
             self.assertEqual(self.client.post("/demo-exams", json={}).status_code, 404)
@@ -138,7 +138,7 @@ class DemoExamTests(ServiceCase):
         path = f"/sessions/{demo['session_id']}"
         challenge = self.client.post(path + "/frame-challenge", headers=headers).json()["challenge"]
         _, image = cv2.imencode(".jpg", np.zeros((480, 640, 3), dtype=np.uint8))
-        with patch("app.vlm_jobs.capture_for_review") as hosted:
+        with patch("app.services.vlm_jobs.capture_for_review") as hosted:
             response = self.client.post(path + "/analyze-frame", headers={**headers, "X-Frame-Challenge": challenge},
                 files={"frame": ("synthetic-dark.jpg", image.tobytes(), "image/jpeg")})
             self.assertEqual(response.status_code, 200, response.text)

@@ -210,9 +210,9 @@ async function analyzeCamera() {
     const video = $('demo-camera');
     if (video.readyState < 2) throw new Error('Waiting for the camera picture.');
     const canvas = document.createElement('canvas');
-    canvas.width = 640; canvas.height = 480;
-    canvas.getContext('2d').drawImage(video,0,0,640,480);
-    const frame = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg',.8));
+    canvas.width = 480; canvas.height = 360;
+    canvas.getContext('2d').drawImage(video,0,0,480,360);
+    const frame = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg',.72));
     if (!frame || !isActive() || !stream || !remaining()) return;
     const {data} = await analyzeFrame(request, `/sessions/${attempt.session_id}`, frame);
     if (!isActive() || !stream) return;
@@ -221,7 +221,7 @@ async function analyzeCamera() {
   } catch (error) {
     if (isActive() && remaining()) $('demo-monitor-status').textContent = `Camera check needs attention: ${error.message}`;
   } finally {
-    if (isActive() && stream && remaining()) frameTimer = setTimeout(() => { void analyzeCamera(); },3000);
+    if (isActive() && stream && remaining()) frameTimer = setTimeout(() => { void analyzeCamera(); },1200);
   }
 }
 

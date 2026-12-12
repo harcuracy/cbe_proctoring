@@ -1,6 +1,6 @@
 """Persist controlled exam attempts and idempotent monitoring signals."""
 from alembic import op
-from app.data_models import CourseExamAttempt, ExamAttemptSignal
+from app.models.data_models import CourseExamAttempt, ExamAttemptSignal
 
 revision = "0007_exam_delivery"
 down_revision = "0006_course_knowledge"
