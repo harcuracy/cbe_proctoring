@@ -65,6 +65,13 @@ _face_mesh = mp.solutions.face_mesh.FaceMesh(
 _mesh_lock = threading.Lock()
 
 
+def warmup() -> None:
+    """Run one dummy FaceMesh pass so TFLite/XNNPACK delegates initialize before traffic."""
+    dummy = np.zeros((360, 480, 3), dtype=np.uint8)
+    with _mesh_lock:
+        _face_mesh.process(dummy)
+
+
 def _should_trigger(
     event_key: str, last_event_times: dict[str, datetime], now: datetime
 ) -> bool:

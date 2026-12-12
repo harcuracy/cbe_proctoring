@@ -59,6 +59,13 @@ def _get_model():
         return _model
 
 
+def warmup() -> None:
+    """Load glasses classifier weights and run one dummy 256x256 forward pass at startup."""
+    dummy = torch.zeros((1, 3, 256, 256))
+    with _lock, torch.inference_mode():
+        _get_model()(dummy)
+
+
 def result(status, detected=None, score=None):
     return {"glasses_detection_status": status, "glasses_detected": detected, "glasses_score": score}
 

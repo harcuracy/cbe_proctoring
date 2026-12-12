@@ -45,6 +45,16 @@ def _get_model() -> YOLO:
     return _model
 
 
+def warmup() -> None:
+    """Load YOLO weights and run one dummy inference pass so the first request has no cold delay."""
+    import numpy as np
+
+    dummy = np.zeros((360, 480, 3), dtype=np.uint8)
+    with _yolo_lock:
+        model = _get_model()
+        model(dummy, verbose=False)
+
+
 def _box_center(box: tuple[int, int, int, int]) -> tuple[float, float]:
     """Return the (cx, cy) center coordinates of an (x1, y1, x2, y2) box."""
     x1, y1, x2, y2 = box

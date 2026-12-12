@@ -64,12 +64,14 @@ async def periodically(function, interval):
 
 
 def preload_models():
-    from app.ml.glasses_detection import enabled as glasses_enabled, _get_model as glasses_model
+    from app.ml.face_analysis import warmup as warmup_face
+    warmup_face()
+    from app.ml.glasses_detection import enabled as glasses_enabled, warmup as warmup_glasses
     if glasses_enabled():
-        glasses_model()
+        warmup_glasses()
     if os.getenv("ENABLE_PHONE_DETECTION", "true").lower() == "true":
-        from app.ml.object_detection import _get_model
-        _get_model()
+        from app.ml.object_detection import warmup as warmup_objects
+        warmup_objects()
 
 
 @asynccontextmanager

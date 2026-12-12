@@ -158,3 +158,17 @@ class EndpointSmokeTests(ServiceCase):
         frame = self.client.get(review["frame_urls"][0], headers=self.admin)
         self.assertEqual(frame.status_code, 200, frame.text)
         self.assertEqual(frame.content, JPEG.tobytes())
+
+    def test_preload_models_warms_enabled_ml_pipelines(self):
+        from app.main import preload_models
+
+        with (
+            patch.dict(os.environ, {"ENABLE_GLASSES_DETECTION": "true", "ENABLE_PHONE_DETECTION": "true"}),
+            patch("app.ml.face_analysis.warmup") as face_warm,
+            patch("app.ml.glasses_detection.warmup") as glasses_warm,
+            patch("app.ml.object_detection.warmup") as object_warm,
+        ):
+            preload_models()
+        face_warm.assert_called_once_with()
+        glasses_warm.assert_called_once_with()
+        object_warm.assert_called_once_with()
