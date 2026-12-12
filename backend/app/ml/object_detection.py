@@ -254,6 +254,38 @@ def detect_prohibited_objects(
     return detected
 
 
+def detect_second_camera_objects(frame, confidence_threshold: float = 0.5) -> dict[str, bool | int]:
+    """Detect foreground phones, books, and people in side/desk-view second-camera frames."""
+    with _yolo_lock:
+        model = _get_model()
+        results = model(frame, verbose=False)
+
+    frame_h, frame_w = frame.shape[:2]
+    frame_area = max(1, frame_h * frame_w)
+    phone_detected = False
+    book_detected = False
+    person_count = 0
+
+    for result in results:
+        for box in result.boxes:
+            cls = int(box.cls[0])
+            conf = float(box.conf[0])
+            xyxy = tuple(int(v) for v in box.xyxy[0].tolist())
+            area = _box_area(xyxy)
+            if cls == PERSON_CLASS_ID and conf >= PERSON_CONF_THRESHOLD and area >= 0.015 * frame_area:
+                person_count += 1
+            elif cls == PHONE_CLASS_ID and conf >= confidence_threshold and area >= MIN_FOREGROUND_FRAME_AREA_RATIO * frame_area:
+                phone_detected = True
+            elif cls == BOOK_CLASS_ID and conf >= confidence_threshold and area >= MIN_FOREGROUND_FRAME_AREA_RATIO * frame_area:
+                book_detected = True
+
+    return {
+        "phone_detected": phone_detected,
+        "book_detected": book_detected,
+        "person_count": person_count,
+    }
+
+
 def detect_phone(
     frame,
     confidence_threshold: float = 0.5,

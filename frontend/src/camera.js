@@ -2,7 +2,7 @@ import {gatherIce} from './lib/second-camera.mjs';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'floor9-phone-camera-v1';
-let access, media, peer, frameTimer, statusTimer, stopped = true, busy = false;
+let access, media, peer, frameTimer, statusTimer, stopped = true, busy = false, nextChallenge = null;
 function message(text) { $('phone-camera-status').textContent = text; }
 function secret() { return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''); }
 function base(suffix = '') { return `/second-cameras/${access.pairId}${suffix}`; }
@@ -19,20 +19,37 @@ async function frame() {
   try {
     const video = $('phone-camera');
     if (document.visibilityState !== 'visible' || video.readyState < 2 || !media?.getVideoTracks().some(t => t.readyState === 'live' && !t.muted)) throw new Error('Keep this page open with the camera available.');
-    const {challenge} = await request('/challenge', {method: 'POST'});
     const canvas = document.createElement('canvas');
-    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    const scale = Math.min(1, 480 / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale)); canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .7));
     if (!blob) throw new Error('Unable to capture a camera image.');
-    const body = new FormData(); body.append('frame', blob, 'phone.jpg');
-    await request('/frame', {method: 'POST', body, headers: {'X-Camera-Challenge': challenge}});
+    const upload = async (value) => {
+      const body = new FormData(); body.append('frame', blob, 'phone.jpg');
+      return request('/frame', {method: 'POST', body, headers: {'X-Camera-Challenge': value}});
+    };
+    const cached = nextChallenge;
+    nextChallenge = null;
+    let result;
+    if (cached) {
+      try {
+        result = await upload(cached);
+      } catch (err) {
+        if (err?.status !== 409) throw err;
+        const {challenge} = await request('/challenge', {method: 'POST'});
+        result = await upload(challenge);
+      }
+    } else {
+      const {challenge} = await request('/challenge', {method: 'POST'});
+      result = await upload(challenge);
+    }
+    if (result?.next_challenge) nextChallenge = result.next_challenge;
   } catch (error) {
     if ([401, 404, 409].includes(error.status)) { await stop(false); message(error.message); return; }
     message(error.message + ' Reconnecting…');
   }
-  if (!stopped) frameTimer = setTimeout(frame, 5000);
+  if (!stopped) frameTimer = setTimeout(frame, 2500);
 }
 async function poll() {
   if (stopped) return;
@@ -47,7 +64,7 @@ async function poll() {
   if (!stopped) statusTimer = setTimeout(poll, 2000);
 }
 async function stop(revoke = true) {
-  stopped = true; clearTimeout(frameTimer); clearTimeout(statusTimer);
+  stopped = true; nextChallenge = null; clearTimeout(frameTimer); clearTimeout(statusTimer);
   peer?.close(); peer = null; media?.getTracks().forEach(track => track.stop()); media = null;
   $('phone-camera').srcObject = null; $('disconnect-phone').disabled = true;
   if (revoke && access?.cameraToken) {

@@ -182,3 +182,61 @@ class SecondCameraTests(ServiceCase):
             ice = ice_servers('a' * 32)
         self.assertEqual(ice[1]['urls'], ['turns:relay.example:5349'])
         self.assertNotIn('private-turn-secret', json.dumps(ice))
+
+    def test_second_camera_yolo_proposals_policy_gates_and_pipelined_challenge(self):
+        fake_hits = {'phone_detected': True, 'book_detected': True, 'person_count': 2}
+        self.pair(); self.claim()
+        # Preflight upload while attempt is still ready never creates proposals.
+        with (
+            patch.dict('os.environ', {'ENABLE_PHONE_DETECTION': 'true'}),
+            patch('app.api.second_camera_api.detect_second_camera_objects', return_value=fake_hits) as detector,
+        ):
+            preflight = self.upload()
+        self.assertEqual(preflight.status_code, 200, preflight.text)
+        detector.assert_not_called()
+        next_challenge = preflight.json()['next_challenge']
+        self.assertTrue(next_challenge)
+        self.assertEqual(self.client.get(f"/sessions/{self.issued['session_id']}/visual-proposals", headers=self.admin).json(), [])
+
+        self.assertEqual(self.client.post(self.root + '/confirm', headers=self.headers, json={'client_id': self.client_id}).status_code, 200)
+        delivery.ExamDeliveryTests.ready_camera(self)
+        self.start()
+        session_path = f"/sessions/{self.issued['session_id']}"
+        self.assertEqual(
+            self.client.put(session_path + '/scoring-config', headers=self.admin, json={'allow_books': True, 'shared_exam_room': True}).status_code,
+            200,
+        )
+
+        # Active exam upload reuses pipelined challenge without calling /challenge.
+        with (
+            patch.dict('os.environ', {'ENABLE_PHONE_DETECTION': 'true'}),
+            patch('app.api.second_camera_api.detect_second_camera_objects', return_value=fake_hits),
+        ):
+            active_first = self.upload(challenge=next_challenge)
+        self.assertEqual(active_first.status_code, 200, active_first.text)
+        body1 = active_first.json()
+        self.assertEqual([item['event_type'] for item in body1['visual_proposals']], ['phone_detected'])
+        third_challenge = body1['next_challenge']
+        self.assertNotEqual(third_challenge, next_challenge)
+        # Replaying the consumed challenge fails with 409.
+        self.assertEqual(self.upload(challenge=next_challenge).status_code, 409)
+
+        # Disallowing books and shared exam rooms adds book_detected and multiple_faces proposals.
+        self.assertEqual(
+            self.client.put(session_path + '/scoring-config', headers=self.admin, json={'allow_books': False, 'shared_exam_room': False}).status_code,
+            200,
+        )
+        with (
+            patch.dict('os.environ', {'ENABLE_PHONE_DETECTION': 'true'}),
+            patch('app.api.second_camera_api.detect_second_camera_objects', return_value=fake_hits),
+        ):
+            active_second = self.upload(challenge=third_challenge)
+        self.assertEqual(active_second.status_code, 200, active_second.text)
+        proposals = self.client.get(session_path + '/visual-proposals', headers=self.admin).json()
+        self.assertEqual({item['event_type'] for item in proposals}, {'phone_detected', 'book_detected', 'multiple_faces'})
+        for item in proposals:
+            snapshot = self.client.get(item['snapshot_url'], headers=self.admin)
+            self.assertEqual(snapshot.status_code, 200)
+            self.assertTrue(snapshot.content.startswith(b'\xff\xd8'))
+        with SessionLocal() as db:
+            self.assertEqual(db.get(ProctorSession, self.issued['session_id']).suspicious_score, 0)

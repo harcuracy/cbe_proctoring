@@ -19,11 +19,13 @@ from app.core.access_control import Principal, authorize, digest
 from app.api.attempt_api import ClientId, client, exam_for, load, now, refresh
 from app.core.database import get_db
 from app.models.data_models import CourseExamAttempt, ProctorSession, SecondCamera
-from app.core.evidence_storage import decrypt, encrypt
+from app.core.evidence_storage import decrypt, encrypt, safe_path
+from app.ml.object_detection import detect_second_camera_objects
 from app.services.exam_generation import StrictModel
 from app.api.knowledge_api import opened, sealed
 from app.core.request_limits import allowed
-from app.api.session_api import _audit, _read_frame
+from app.services.visual_proposals import create_proposals, split_detections, summary as proposal_summary
+from app.api.session_api import EVIDENCE_DIR, _audit, _get_effective_scoring_config, _inference_slots, _read_frame, _save_evidence_snapshot
 
 router = APIRouter(tags=["Second Camera"])
 Secret = Annotated[str, Field(min_length=32, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")]
@@ -169,7 +171,13 @@ def claim(pair_id: str, payload: ClaimRequest, db: Session = Depends(get_db)):
         _audit(db, Principal(session.organization_id, "candidate", f"camera:{row.id}"), "second_camera_paired", session.id)
         db.commit()
     return {"pair_id": row.id, "camera_token": token, "exam_title": exam_for(db, attempt).title,
-        "ice_servers": ice_servers(row.id), "frame_interval_seconds": 5}
+        "ice_servers": ice_servers(row.id), "frame_interval_seconds": 3}
+
+
+def _issue_camera_challenge(row, current):
+    value = secrets.token_urlsafe(32)
+    row.challenge_hash, row.challenge_expires_at = digest(value), current + timedelta(seconds=15)
+    return value
 
 
 @router.get("/second-cameras/{pair_id}")
@@ -182,19 +190,19 @@ def camera_status(pair_id: str, db: Session = Depends(get_db), x_camera_token: s
 @router.post("/second-cameras/{pair_id}/challenge")
 def challenge(pair_id: str, db: Session = Depends(get_db), x_camera_token: str | None = Header(None)):
     _, _, row = camera(db, pair_id, x_camera_token)
-    limited("challenge:" + pair_id, 30)
-    value = secrets.token_urlsafe(32)
-    row.challenge_hash, row.challenge_expires_at = digest(value), now() + timedelta(seconds=15)
+    limited("challenge:" + pair_id, 60)
+    value = _issue_camera_challenge(row, now())
     db.commit()
     return {"challenge": value}
 
 
 @router.post("/second-cameras/{pair_id}/frame")
 def frame(pair_id: str, frame: UploadFile = File(...), db: Session = Depends(get_db), x_camera_token: str | None = Header(None), x_camera_challenge: str | None = Header(None)):
-    _, _, row = camera(db, pair_id, x_camera_token)
-    if not x_camera_challenge or not row.challenge_hash or not row.challenge_expires_at or row.challenge_expires_at <= now() or not secrets.compare_digest(row.challenge_hash, digest(x_camera_challenge)):
+    attempt, session, row = camera(db, pair_id, x_camera_token)
+    current = now()
+    if not x_camera_challenge or not row.challenge_hash or not row.challenge_expires_at or row.challenge_expires_at <= current or not secrets.compare_digest(row.challenge_hash, digest(x_camera_challenge)):
         raise HTTPException(409, "Get a fresh camera challenge before uploading")
-    limited("frame:" + pair_id, 20)
+    limited("frame:" + pair_id, 40)
     image = _read_frame(frame)
     height, width = image.shape[:2]
     scale = min(1., 640 / max(height, width))
@@ -204,10 +212,35 @@ def frame(pair_id: str, frame: UploadFile = File(...), db: Session = Depends(get
     if not ok:
         raise HTTPException(422, "Unable to encode the camera image")
     row.image_encrypted = encrypt(jpeg.tobytes()).decode()
-    row.last_frame_at = now()
+    row.last_frame_at = current
     row.challenge_hash = row.challenge_expires_at = None
+
+    detected: dict[str, bool | int] = {"phone_detected": False, "book_detected": False, "person_count": 0}
+    proposals = []
+    if attempt.status == "active" and os.getenv("ENABLE_PHONE_DETECTION", "true").lower() == "true":
+        if _inference_slots.acquire(blocking=False):
+            try:
+                detected = detect_second_camera_objects(image)
+            finally:
+                _inference_slots.release()
+            scoring = _get_effective_scoring_config(db, session)
+            triggered = []
+            if detected["phone_detected"]:
+                triggered.append(("phone_detected", "Mobile phone detected on second camera", scoring["phone_detected_points"]))
+            if detected["book_detected"] and not scoring["allow_books"]:
+                triggered.append(("book_detected", "Book detected on second camera", scoring["book_detected_points"]))
+            if int(detected["person_count"]) > 1 and not scoring["shared_exam_room"]:
+                triggered.append(("multiple_faces", f"Multiple people ({detected['person_count']}) detected on second camera", scoring["multiple_faces_points"]))
+            new_detections, proposals = split_detections(db, session.id, triggered)
+            if new_detections:
+                snapshot = _save_evidence_snapshot(session.id, image, current)
+                db.info.setdefault("new_evidence", []).append(safe_path(snapshot, EVIDENCE_DIR))
+                proposals.extend(create_proposals(db, session.id, new_detections, snapshot, current))
+
+    next_challenge = _issue_camera_challenge(row, current)
     db.commit()
-    return {"received": True}
+    db.info.pop("new_evidence", None)
+    return {"received": True, "next_challenge": next_challenge, "detections": detected, "visual_proposals": [proposal_summary(item) for item in proposals]}
 
 
 @router.get("/exam-attempts/{attempt_id}/second-camera/frame")

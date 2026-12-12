@@ -688,7 +688,7 @@ async function runSingleAnalysis() {
     }
   } finally {
     state.inFlight = false;
-    setPill('loop-state', state.loopActive ? 'Live analysis · 1.2s' : 'Analysis paused', state.loopActive ? 'live' : '');
+    setPill('loop-state', state.loopActive ? 'Live analysis · 0.7s' : 'Analysis paused', state.loopActive ? 'live' : '');
   }
 }
 
@@ -709,13 +709,13 @@ function startAnalysisLoop() {
   state.loopActive = true;
   $('start-loop').disabled = true;
   $('stop-loop').disabled = false;
-  setPill('loop-state', 'Live analysis · 1.2s', 'live');
+  setPill('loop-state', 'Live analysis · 0.7s', 'live');
 
   const tick = async () => {
     if (!state.loopActive) return;
     await runSingleAnalysis();
     if (state.loopActive) {
-      state.loopTimer = window.setTimeout(tick, 1200);
+      state.loopTimer = window.setTimeout(tick, 700);
     }
   };
   tick();

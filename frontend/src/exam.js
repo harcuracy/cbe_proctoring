@@ -232,7 +232,7 @@ async function frames() {
     if (dirty && canAnswer()) await save();
     await queue(cameraFrame);
   } catch (error) { interrupt(`Camera check failed: ${error.message}`); }
-  if (active()) frameTimer = setTimeout(frames, 1200);
+  if (active()) frameTimer = setTimeout(frames, 700);
 }
 function runtime() {
   joined = true;

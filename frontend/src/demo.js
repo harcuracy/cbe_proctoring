@@ -221,7 +221,7 @@ async function analyzeCamera() {
   } catch (error) {
     if (isActive() && remaining()) $('demo-monitor-status').textContent = `Camera check needs attention: ${error.message}`;
   } finally {
-    if (isActive() && stream && remaining()) frameTimer = setTimeout(() => { void analyzeCamera(); },1200);
+    if (isActive() && stream && remaining()) frameTimer = setTimeout(() => { void analyzeCamera(); },700);
   }
 }
 
