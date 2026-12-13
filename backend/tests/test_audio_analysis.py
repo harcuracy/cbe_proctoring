@@ -46,7 +46,7 @@ def _non_speech_tone_wav(freq: float = 6500.0, duration_sec: float = 0.8, sample
 
 class AudioAnalysisTests(ServiceCase):
     def test_clean_or_non_speech_audio_is_not_stored_and_speech_saves_compressed_clip(self):
-        session = self.create()
+        session = self.create(candidate_name="Tunde")
         path = f"/sessions/{session['session_id']}"
         auth = self.token(session)
 
@@ -87,6 +87,8 @@ class AudioAnalysisTests(ServiceCase):
         self.assertGreater(body["confidence"], 0.5)
         self.assertIsNotNone(body["event_id"])
         self.assertEqual(body["suspicious_score"], 5)
+        self.assertIn("Tunde,", body["spoken_warning"])
+        self.assertIn("submit your attempt", body["spoken_warning"])
 
         audio_url = body["audio_url"]
         self.assertTrue(audio_url.endswith("/audio"))
@@ -176,6 +178,8 @@ class AudioAnalysisTests(ServiceCase):
             attempt = db.get(CourseExamAttempt, self.issued["attempt_id"])
             policy = ExamPolicy.model_validate_json(attempt.policy_json)
             policy.voice_warning_points = 5
+            policy.voice_warning_limit = 2
+            policy.end_on_voice_limit = True
             attempt.policy_json = policy.model_dump_json()
             db.commit()
 
@@ -192,6 +196,8 @@ class AudioAnalysisTests(ServiceCase):
         self.assertEqual(data["voice_warning_count"], 1)
         self.assertEqual(data["exam_violation_score"], 5)
         self.assertIsNotNone(data["audio_url"])
+        self.assertIn("Final warning,", data["spoken_warning"])
+        self.assertIn("submit your attempt", data["spoken_warning"])
 
         # Disabling voice_monitoring prevents saving clips or adding warnings.
         with SessionLocal() as db:
@@ -211,3 +217,39 @@ class AudioAnalysisTests(ServiceCase):
         self.assertTrue(ignored.json()["speech_detected"])
         self.assertFalse(ignored.json()["audio_saved"])
         self.assertEqual(ignored.json()["voice_warning_count"], 1)
+
+    def test_exam_attempt_spoken_warning_respects_violation_count_threshold(self):
+        delivery.ExamDeliveryTests.setUp(self)
+        delivery.ExamDeliveryTests.ready_camera(self)
+        self.client.post(self.base + "/start", headers=self.headers, json=self.monitor)
+        with SessionLocal() as db:
+            attempt = db.get(CourseExamAttempt, self.issued["attempt_id"])
+            policy = ExamPolicy.model_validate_json(attempt.policy_json)
+            policy.spoken_warning_after_violations = 2
+            attempt.policy_json = policy.model_dump_json()
+            db.commit()
+
+        session_path = f"/sessions/{self.issued['session_id']}"
+        first = self.client.post(
+            session_path + "/analyze-audio",
+            headers=self.headers,
+            files={"audio": ("speech1.wav", _speech_wav(), "audio/wav")},
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["voice_warning_count"], 1)
+        self.assertIsNone(first.json()["spoken_warning"])
+
+        # Clear audio cooldown on the first warning row so the 2nd warning counts immediately.
+        with SessionLocal() as db:
+            row = db.query(ProctorEvent).filter_by(session_id=self.issued["session_id"], event_type="observation_exam_policy_voice").first()
+            row.created_at = row.created_at.replace(year=2020)
+            db.commit()
+
+        second = self.client.post(
+            session_path + "/analyze-audio",
+            headers=self.headers,
+            files={"audio": ("speech2.wav", _speech_wav(), "audio/wav")},
+        )
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.json()["voice_warning_count"], 2)
+        self.assertIn("submit your attempt", second.json()["spoken_warning"])

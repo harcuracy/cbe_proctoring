@@ -150,3 +150,46 @@ class ApiWalkthroughTests(ServiceCase):
             self.client.post(path + "/analyze-frame", headers={**auth, "X-Frame-Challenge": explicit}, files=upload).status_code,
             200,
         )
+
+    def test_personalized_spoken_warning_names_candidate_on_frame_and_tab_violations(self):
+        session = self.create(candidate_name="Chidi")
+        path = f"/sessions/{session['session_id']}"
+        auth = self.token(session)
+
+        tab1 = self.client.post(path + "/violation", headers=auth, json={"violation_type": "tab_switch"})
+        self.assertEqual(tab1.status_code, 200)
+        self.assertIn("Chidi,", tab1.json()["spoken_warning"])
+        self.assertIn("submit your attempt", tab1.json()["spoken_warning"])
+
+        tab2 = self.client.post(path + "/violation", headers=auth, json={"violation_type": "tab_switch"})
+        self.assertEqual(tab2.status_code, 200)
+        self.assertIn("Final warning, Chidi", tab2.json()["spoken_warning"])
+
+        _, frame = cv2.imencode(".jpg", np.zeros((480, 640, 3), dtype=np.uint8))
+        challenge = self.client.post(path + "/frame-challenge", headers=auth).json()["challenge"]
+        analyzed = self.client.post(
+            path + "/analyze-frame",
+            headers={**auth, "X-Frame-Challenge": challenge},
+            files={"frame": ("dark.jpg", frame.tobytes(), "image/jpeg")},
+        )
+        self.assertEqual(analyzed.status_code, 200)
+        self.assertIn("Chidi,", analyzed.json()["spoken_warning"])
+        self.assertIn("submit your attempt", analyzed.json()["spoken_warning"])
+
+    def test_spoken_warning_waits_for_configured_violation_threshold(self):
+        session = self.create(candidate_name="Ngozi", scoring_config={"spoken_warning_after_violations": 3})
+        path = f"/sessions/{session['session_id']}"
+        auth = self.token(session)
+
+        v1 = self.client.post(path + "/violation", headers=auth, json={"violation_type": "tab_switch"})
+        self.assertEqual(v1.status_code, 200)
+        self.assertIsNone(v1.json()["spoken_warning"])
+
+        v2 = self.client.post(path + "/violation", headers=auth, json={"violation_type": "focus_lost"})
+        self.assertEqual(v2.status_code, 200)
+        self.assertIsNone(v2.json()["spoken_warning"])
+
+        v3 = self.client.post(path + "/violation", headers=auth, json={"violation_type": "fullscreen_exit"})
+        self.assertEqual(v3.status_code, 200)
+        self.assertIn("Ngozi,", v3.json()["spoken_warning"])
+        self.assertIn("submit your attempt", v3.json()["spoken_warning"])

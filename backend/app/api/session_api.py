@@ -31,6 +31,7 @@ from app.schemas.api_models import DEFAULT_SCORING_CONFIG, AudioAnalysisResponse
 from app.schemas.api_models import effective_scoring_config
 from app.core.evidence_storage import decrypt, encrypt, evidence_root, safe_path, write_evidence
 from app.ml.risk_scoring import calculate_risk, calculate_warning_level
+from app.services.spoken_warnings import build_spoken_warning
 
 router = APIRouter(prefix="/sessions", tags=["Proctoring Sessions"])
 logger = logging.getLogger(__name__)
@@ -115,6 +116,27 @@ def _to_detail_response(db, session, threshold=None):
 
 def _is_audio_evidence(path: str | None) -> bool:
     return bool(path and Path(path).name.startswith("audio_"))
+
+
+def _session_violation_count(db, session_id: int) -> int:
+    events_count = (
+        db.query(func.count(ProctorEvent.id))
+        .filter(
+            ProctorEvent.session_id == session_id,
+            ~ProctorEvent.event_type.startswith("observation_"),
+            ProctorEvent.event_type != "heartbeat_gap",
+        )
+        .scalar()
+    ) or 0
+    proposals_count = (
+        db.query(func.count(VisualProposal.id))
+        .filter(
+            VisualProposal.session_id == session_id,
+            VisualProposal.accepted_event_id.is_(None),
+        )
+        .scalar()
+    ) or 0
+    return int(events_count) + int(proposals_count)
 
 
 def _to_event_response(event):
@@ -473,6 +495,16 @@ def analyze_frame(session_id: int, frame: UploadFile = File(...), x_frame_challe
     if snapshot:
         db.info.setdefault("new_evidence", []).append(safe_path(snapshot, EVIDENCE_DIR))
     proposals.extend(create_proposals(db, session.id, new_detections, snapshot, now))
+    warning_threshold = int(scoring["spoken_warning_after_violations"])
+    if new_detections and not policy_warning:
+        analysis["spoken_warning"] = (
+            build_spoken_warning(session, new_detections[0][0])
+            if _session_violation_count(db, session.id) >= warning_threshold
+            else None
+        )
+    elif not policy_warning and not movement_warning and warning_threshold > 1:
+        if _session_violation_count(db, session.id) < warning_threshold:
+            analysis["spoken_warning"] = None
     for event_type, description, _ in observation_events:
         db.add(ProctorEvent(session_id=session.id, event_type=event_type, description=description, points=0, snapshot_path=snapshot, created_at=now))
     for field in ("face_count", "eye_status", "head_status", "mouth_status", "concentration_status", "phone_detected", "identity_verified", "look_away_since"):
@@ -509,7 +541,7 @@ def analyze_audio(session_id: int, audio: UploadFile = File(...), db: Session = 
     now = datetime.utcnow()
     session.last_heartbeat_at = now
     scoring = _get_effective_scoring_config(db, session)
-    audio_saved, event_id, audio_url = False, None, None
+    audio_saved, event_id, audio_url, spoken_warning = False, None, None, None
     committed_via_finish = False
 
     if analysis["speech_detected"]:
@@ -538,6 +570,7 @@ def analyze_audio(session_id: int, audio: UploadFile = File(...), db: Session = 
                     db.info.setdefault("new_evidence", []).append(safe_path(rel_path, EVIDENCE_DIR))
                     attempt.last_voice_at = now
                     record_policy_warning(db, attempt, session, policy, "voice", now)
+                    spoken_warning = json.loads(attempt.visual_state_json).get("latest_spoken_warning")
                     db.flush()
                     event = (
                         db.query(ProctorEvent)
@@ -550,7 +583,7 @@ def analyze_audio(session_id: int, audio: UploadFile = File(...), db: Session = 
                         event_id = event.id
                         audio_url = f"/sessions/{session.id}/events/{event.id}/audio"
                     apply_policy_limits(db, attempt, session, policy, commit=False)
-                    status = _finish(db, session)
+                    status = _finish(db, session, spoken_warning=spoken_warning)
                     audio_saved = True
                     committed_via_finish = True
             else:
@@ -572,10 +605,13 @@ def analyze_audio(session_id: int, audio: UploadFile = File(...), db: Session = 
                 db.flush()
                 event_id = event.id
                 audio_url = f"/sessions/{session.id}/events/{event.id}/audio"
+                final_warning = points > 0 and session.suspicious_score < scoring["max_score_threshold"] and (session.suspicious_score + points) >= scoring["max_score_threshold"]
                 session.suspicious_score += points
                 session.latest_event = description
+                if _session_violation_count(db, session.id) >= int(scoring["spoken_warning_after_violations"]):
+                    spoken_warning = build_spoken_warning(session, "background_audio", final_warning=final_warning)
                 _apply_termination_if_needed(session, now, scoring)
-                status = _finish(db, session)
+                status = _finish(db, session, spoken_warning=spoken_warning)
                 audio_saved = True
                 committed_via_finish = True
 
@@ -584,16 +620,19 @@ def analyze_audio(session_id: int, audio: UploadFile = File(...), db: Session = 
         db.refresh(session)
         status = _to_status_response(session, max_score_threshold=scoring["max_score_threshold"])
 
-    return AudioAnalysisResponse(
+    data = {
         **status.model_dump(),
-        speech_detected=analysis["speech_detected"],
-        confidence=analysis["confidence"],
-        duration_ms=analysis["duration_ms"],
-        voiced_ms=analysis["voiced_ms"],
-        audio_saved=audio_saved,
-        event_id=event_id,
-        audio_url=audio_url,
-    )
+        "speech_detected": analysis["speech_detected"],
+        "confidence": analysis["confidence"],
+        "duration_ms": analysis["duration_ms"],
+        "voiced_ms": analysis["voiced_ms"],
+        "audio_saved": audio_saved,
+        "event_id": event_id,
+        "audio_url": audio_url,
+        "spoken_warning": spoken_warning,
+        "spoken_warning_cooldown_seconds": scoring["movement_reminder_cooldown_seconds"],
+    }
+    return AudioAnalysisResponse(**data)
 
 
 @router.post("/{session_id}/violation", response_model=SessionStatusResponse)
@@ -605,14 +644,20 @@ def record_violation(session_id: int, payload: ViolationRequest, db: Session = D
     scoring, now = _get_effective_scoring_config(db, session), datetime.utcnow()
     check_session_heartbeat_gap(db, session, now)
     points = scoring[key]
+    spoken_warning = None
     if points:
         db.add(ProctorEvent(session_id=session_id, event_type=payload.violation_type, description=description, points=points, created_at=now))
+        db.flush()
         session.suspicious_score += points
         session.latest_event = description
     if payload.violation_type == "tab_switch":
         session.tab_switch_count += 1
+    if (points or payload.violation_type == "tab_switch") and _session_violation_count(db, session.id) >= int(scoring["spoken_warning_after_violations"]):
+        score_near_limit = points > 0 and session.suspicious_score < scoring["max_score_threshold"] and (session.suspicious_score + points) >= scoring["max_score_threshold"]
+        tabs_near_limit = payload.violation_type == "tab_switch" and session.tab_switch_count == max(1, scoring["max_tab_switches"] - 1)
+        spoken_warning = build_spoken_warning(session, payload.violation_type, final_warning=bool(score_near_limit or tabs_near_limit))
     _apply_termination_if_needed(session, now, scoring)
-    return _finish(db, session)
+    return _finish(db, session, spoken_warning=spoken_warning)
 
 
 @router.patch("/{session_id}/events/{event_id}", response_model=SessionDetailResponse)

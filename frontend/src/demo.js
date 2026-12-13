@@ -1,6 +1,7 @@
-import {analyzeFrame} from './lib/api-client.mjs';
+import {analyzeFrame, createWarningSpeaker} from './lib/api-client.mjs';
 
 const $ = id => document.getElementById(id);
+const warningSpeaker = createWarningSpeaker();
 const storageKey = 'assessly-local-demo-v1';
 let attempt, token, answers = {}, editVersion = 0, savedVersion = 0;
 let stream, frameTimer, pollTimer, clockTimer, saveTimer, saving;
@@ -81,6 +82,7 @@ function stopCamera() {
 }
 
 function stopRuntime() {
+  warningSpeaker.cancel();
   clearTimeout(frameTimer);
   clearTimeout(pollTimer);
   clearTimeout(saveTimer);
@@ -218,6 +220,7 @@ async function analyzeCamera() {
     if (!isActive() || !stream) return;
     $('demo-monitor-status').textContent = `Camera monitoring active · checked ${new Date().toLocaleTimeString()}`;
     $('demo-observation').textContent = data.spoken_warning || `${data.face_count} ${data.face_count === 1 ? 'face' : 'faces'} detected. Identity is not enrolled in this demo.`;
+    if (isActive() && data.spoken_warning) warningSpeaker.speak(data);
   } catch (error) {
     if (isActive() && remaining()) $('demo-monitor-status').textContent = `Camera check needs attention: ${error.message}`;
   } finally {

@@ -23,6 +23,7 @@ from app.services.exam_generation import CandidateExam, CourseId, StrictModel
 from app.api.knowledge_api import opened, sealed
 from app.core.request_limits import allowed
 from app.api.session_api import _audit, _finish
+from app.services.spoken_warnings import build_spoken_warning
 
 router = APIRouter(prefix="/exam-attempts", tags=["Controlled Exam Delivery"])
 ClientId = Annotated[str, Field(pattern=r"^[a-f0-9-]{36}$")]
@@ -53,6 +54,7 @@ class ExamPolicy(StrictModel):
     score_limit_enabled: bool = False
     violation_score_limit: Annotated[int, Field(ge=1, le=10000)] = 20
     score_limit_action: Literal["stop", "submit"] = "submit"
+    spoken_warning_after_violations: Annotated[int, Field(ge=1, le=50)] = 1
 
 
 class IssueAttempt(StrictModel):
@@ -153,6 +155,7 @@ class AttemptState(UTCModel):
     violation_score: int
     reviewed_violation_score: int = 0
     latest_policy_warning: str | None
+    spoken_warning: str | None = None
     answer_revision: int
     answers: dict
     exam: CandidateExam | None
@@ -164,13 +167,15 @@ def exam_for(db, attempt):
 
 def state(db, attempt):
     exam = exam_for(db, attempt)
+    temporal_state = json.loads(attempt.visual_state_json)
     return AttemptState(attempt_id=attempt.id, session_id=attempt.session_id, candidate_id=attempt.candidate_id,
         title=exam.title, duration_minutes=exam.duration_minutes, question_count=len(exam.questions), status=attempt.status,
         ended_reason=attempt.ended_reason, server_time=now(), setup_deadline=attempt.setup_deadline, deadline=attempt.deadline,
         policy=ExamPolicy.model_validate_json(attempt.policy_json), voice_warnings=attempt.voice_warnings,
         focus_warnings=attempt.focus_warnings, answer_revision=attempt.answer_revision, answers=opened(attempt.answers_encrypted),
         head_turn_warnings=attempt.head_turn_warnings, gaze_away_warnings=attempt.gaze_away_warnings,
-        violation_score=attempt.violation_score, latest_policy_warning=json.loads(attempt.visual_state_json).get("latest_warning"),
+        violation_score=attempt.violation_score, latest_policy_warning=temporal_state.get("latest_warning"),
+        spoken_warning=temporal_state.get("latest_spoken_warning"),
         reviewed_violation_score=attempt.reviewed_violation_score,
         exam=exam if attempt.client_id else None)
 
@@ -203,8 +208,18 @@ def record_policy_warning(db, attempt, session, policy, kind, current):
     points = getattr(policy, kind + "_warning_points")
     attempt.violation_score += points
     message = descriptions[kind] + f" Policy points: +{points}; total {attempt.violation_score}."
+    voice_near_limit = policy.end_on_voice_limit and kind == "voice" and attempt.voice_warnings == max(1, policy.voice_warning_limit - 1)
+    focus_near_limit = policy.end_on_focus_limit and kind == "focus" and attempt.focus_warnings == max(1, policy.focus_warning_limit - 1)
+    score_near_limit = policy.score_limit_enabled and points > 0 and attempt.violation_score < policy.violation_score_limit and (attempt.violation_score + points) >= policy.violation_score_limit
+    total_warnings = attempt.voice_warnings + attempt.focus_warnings + attempt.head_turn_warnings + attempt.gaze_away_warnings
+    spoken = (
+        build_spoken_warning(session, kind, final_warning=bool(voice_near_limit or focus_near_limit or score_near_limit))
+        if total_warnings >= policy.spoken_warning_after_violations
+        else None
+    )
     temporal = json.loads(attempt.visual_state_json)
     temporal["latest_warning"] = message
+    temporal["latest_spoken_warning"] = spoken
     attempt.visual_state_json = json.dumps(temporal)
     session.latest_event = "Exam policy warning: " + kind
     # Exam policy points are separate from academic marks and the review-risk score.
@@ -302,9 +317,9 @@ def camera_policy(db, session, analysis, current):
         temporal[kind] = tracking
     attempt.visual_state_json = json.dumps(temporal)
     if counted:
-        message = record_policy_warning(db, attempt, session, policy, counted, current)
+        record_policy_warning(db, attempt, session, policy, counted, current)
         apply_policy_limits(db, attempt, session, policy, commit=False)
-        return message
+        return json.loads(attempt.visual_state_json).get("latest_spoken_warning")
     return None
 
 
@@ -364,9 +379,11 @@ def issue(payload: IssueAttempt, principal=Depends(require_admin), db: Session =
         if policy.detection_rules is not None:
             inherited.update(policy.detection_rules.model_dump(exclude_unset=True, exclude_none=True))
         policy = policy.model_copy(update={"detection_rules": ScoringConfigUpdate.model_validate(inherited)})
-    detection_rules = {"shared_exam_room": False, "movement_reminder_enabled": False}
+    detection_rules = {"shared_exam_room": False, "movement_reminder_enabled": False, "spoken_warning_after_violations": policy.spoken_warning_after_violations}
     if policy.detection_rules is not None:
         detection_rules.update(policy.detection_rules.model_dump(exclude_unset=True, exclude_none=True))
+    if detection_rules.get("spoken_warning_after_violations") != policy.spoken_warning_after_violations:
+        policy = policy.model_copy(update={"spoken_warning_after_violations": int(detection_rules["spoken_warning_after_violations"])})
     current, token = now(), secrets.token_urlsafe(32)
     session = ProctorSession(organization_id=principal.organization_id, candidate_id=exam.candidate_id,
         candidate_name=payload.candidate_name, external_exam_id=exam.exam_id, session_token=digest(token),
@@ -457,12 +474,14 @@ def signal(payload: AttemptSignal, attempt_id: str, db: Session = Depends(get_db
         attempt.focus_away, counted = True, True
     elif payload.kind == "attention_restored":
         attempt.focus_away = False
+    spoken = None
     if counted:
         record_policy_warning(db, attempt, session, policy, kind, now())
+        spoken = json.loads(attempt.visual_state_json).get("latest_spoken_warning")
     if apply_policy_limits(db, attempt, session, policy):
         pass
     elif counted:
-        _finish(db, session)
+        _finish(db, session, spoken_warning=spoken)
     else:
         db.commit()
     return state(db, attempt)

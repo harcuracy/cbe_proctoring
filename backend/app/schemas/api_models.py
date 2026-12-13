@@ -52,6 +52,7 @@ DEFAULT_SCORING_CONFIG: dict[str, int] = {
     "movement_reminder_observations": 4,
     "movement_reminder_window_seconds": 20,
     "movement_reminder_cooldown_seconds": 60,
+    "spoken_warning_after_violations": 1,
 }
 
 
@@ -108,6 +109,7 @@ class ScoringConfigSchema(UTCModel):
     movement_reminder_observations: int = Field(default=4, ge=4, le=10, description="Alternating side-facing observations required, including the first observation.")
     movement_reminder_window_seconds: int = Field(default=20, ge=20, le=120)
     movement_reminder_cooldown_seconds: int = Field(default=60, ge=15, le=600)
+    spoken_warning_after_violations: int = Field(default=1, ge=1, le=50, description="Number of violations or warnings required before the spoken voice warning calls the candidate by name.")
     scratch_paper_grace_seconds: int = Field(default=12, ge=2, le=60, deprecated=True, description="Legacy compatibility field; no writing time limit is enforced.")
 
 
@@ -150,6 +152,7 @@ class ScoringConfigUpdate(UTCModel):
     movement_reminder_observations: int | None = Field(default=None, ge=4, le=10)
     movement_reminder_window_seconds: int | None = Field(default=None, ge=20, le=120)
     movement_reminder_cooldown_seconds: int | None = Field(default=None, ge=15, le=600)
+    spoken_warning_after_violations: int | None = Field(default=None, ge=1, le=50)
     scratch_paper_grace_seconds: int | None = Field(default=None, ge=2, le=60, deprecated=True)
 
 
@@ -338,6 +341,8 @@ class FrameAnalysisResponse(UTCModel):
     terminate_exam: bool
     review_required: bool = False
     latest_event: str
+    spoken_warning: str | None = None
+    spoken_warning_cooldown_seconds: int = 60
     next_frame_challenge: str | None = Field(
         default=None,
         description="Fresh single-use challenge for the next frame upload when the session remains active; avoids an extra /frame-challenge round-trip.",
@@ -367,6 +372,8 @@ class AudioAnalysisResponse(UTCModel):
     terminate_exam: bool
     review_required: bool = False
     latest_event: str
+    spoken_warning: str | None = None
+    spoken_warning_cooldown_seconds: int = 60
 
 
 class HeartbeatCheckResponse(UTCModel):

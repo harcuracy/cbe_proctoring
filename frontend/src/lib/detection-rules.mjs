@@ -33,6 +33,7 @@ const reminderFields = [
   ['movement_reminder_observations', 'Alternating observations', 4, 10, 4],
   ['movement_reminder_window_seconds', 'Time window (seconds)', 20, 120, 20],
   ['movement_reminder_cooldown_seconds', 'Reminder cooldown (seconds)', 15, 600, 60],
+  ['spoken_warning_after_violations', 'Violations before spoken warning', 1, 50, 1],
 ];
 const reviewFields = [
   ['max_score_threshold', 'Review score threshold', 1, 100000, 100],

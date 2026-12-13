@@ -1,8 +1,9 @@
-import {analyzeFrame} from './lib/api-client.mjs';
+import {analyzeFrame, createWarningSpeaker} from './lib/api-client.mjs';
 import {blockedShortcut, computerSupported, liveTrack} from './lib/exam-guards.mjs';
 import {DeskCamera} from './lib/second-camera.mjs';
 
 const $ = id => document.getElementById(id);
+const warningSpeaker = createWarningSpeaker();
 const storageKey = 'floor9-exam-access-v1';
 let attempt, token, clientId, media, detector, lockRelease;
 let phoneCamera;
@@ -56,8 +57,10 @@ function apply(data, replace = false) {
   $('focus-warning-count').textContent = data.policy.focus_monitoring ? `Leaving exam view: ${data.focus_warnings}${data.policy.end_on_focus_limit ? ' / ' + data.policy.focus_warning_limit : ''}` : 'Focus warnings: disabled';
   $('camera-warning-count').textContent = `Head turns: ${data.policy.head_turn_monitoring ? data.head_turn_warnings ?? 0 : 'disabled'} · Gaze away: ${data.policy.gaze_away_monitoring ? data.gaze_away_warnings ?? 0 : 'disabled'}`;
   $('policy-point-count').textContent = `Policy points: ${data.violation_score ?? 0}${data.policy.score_limit_enabled ? ' / ' + data.policy.violation_score_limit : ' (no point limit)'}`;
-  if (joined && (warningCount(data) > previousWarnings || data.violation_score !== previousPoints) && data.latest_policy_warning) {
-    notice(data.latest_policy_warning, true);
+  if (joined && (warningCount(data) > previousWarnings || data.violation_score !== previousPoints) && (data.spoken_warning || data.latest_policy_warning)) {
+    const text = data.spoken_warning || data.latest_policy_warning;
+    notice(data.latest_policy_warning || data.spoken_warning, true);
+    warningSpeaker.speak({session_id: data.session_id, spoken_warning: text, spoken_warning_cooldown_seconds: 15});
   }
   if (replace) { localAnswers = {...data.answers}; dirty = false; }
   if (!['active', 'ready'].includes(data.status)) finishScreen();
@@ -187,7 +190,12 @@ async function cameraFrame() {
   lastCameraAt = performance.now();
   $('camera-check-status').textContent = `Camera checked at ${new Date().toLocaleTimeString()}.`;
   const reminder = data.observations?.find(item => item.event_type === 'observation_movement_reminder');
-  if (joined && reminder) notice(reminder.description);
+  if (joined && data.spoken_warning) {
+    notice(data.spoken_warning, true);
+    warningSpeaker.speak(data);
+  } else if (joined && reminder) {
+    notice(reminder.description);
+  }
   if (joined && (data.exam_attempt_status !== attempt.status || data.head_turn_warning_count !== attempt.head_turn_warnings
       || data.gaze_away_warning_count !== attempt.gaze_away_warnings)) {
     const {data: current} = await request(path()); apply(current);
@@ -265,6 +273,7 @@ async function stopMedia() {
   }
 }
 function stop() {
+  warningSpeaker.cancel();
   stopped = true; equipmentReady = false; joined = false;
   if (phoneCamera) {
     phoneCamera.stop();
