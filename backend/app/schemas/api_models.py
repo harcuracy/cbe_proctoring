@@ -200,6 +200,7 @@ class EventResponse(UTCModel):
     category: Literal["observation", "review_signal"] = "review_signal"
     exam_policy_points: int | None = Field(default=None, description="Human-reviewed points included in the controlled attempt total; null means not included.")
     snapshot_url: str | None = None
+    audio_url: str | None = None
     created_at: datetime
 
 
@@ -342,6 +343,30 @@ class FrameAnalysisResponse(UTCModel):
         description="Fresh single-use challenge for the next frame upload when the session remains active; avoids an extra /frame-challenge round-trip.",
     )
     next_frame_challenge_expires_at: datetime | None = None
+
+
+class AudioAnalysisResponse(UTCModel):
+    """Result returned after running spectral voice detection on an uploaded audio clip."""
+
+    session_id: int
+    state_version: int
+    speech_detected: bool
+    confidence: float
+    duration_ms: int
+    voiced_ms: int
+    audio_saved: bool = False
+    event_id: int | None = None
+    audio_url: str | None = None
+    exam_attempt_id: str | None = None
+    exam_attempt_status: str | None = None
+    voice_warning_count: int = 0
+    exam_violation_score: int = 0
+    suspicious_score: int
+    risk_level: str
+    warning_level: str
+    terminate_exam: bool
+    review_required: bool = False
+    latest_event: str
 
 
 class HeartbeatCheckResponse(UTCModel):

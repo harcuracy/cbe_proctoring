@@ -19,13 +19,15 @@ from fastapi.responses import Response
 from sqlalchemy import func, or_, and_
 from sqlalchemy.orm import Session
 
+from app.ml.audio_analysis import analyze_audio_samples, decode_audio, decode_audio_evidence, prepare_audio_evidence
 from app.ml.face_analysis import analyze_session_frame, extract_enrollment_embedding
 from app.core.access_control import authorize, digest
-from app.core.config import RUNTIME_CONFIG
+from app.core.config import AUDIO_CONFIG, RUNTIME_CONFIG
+from app.core.request_limits import allowed
 from app.core.settings import integer
 from app.core.database import get_db
 from app.models.data_models import AuditRecord, OutboxMessage, ProctorEvent, ProctorScoringConfig, ProctorSession, VisualProposal
-from app.schemas.api_models import DEFAULT_SCORING_CONFIG, EventResponse, EventScoreUpdateRequest, FrameAnalysisResponse, HeartbeatCheckResponse, IdentityResetRequest, ManualOffenseRequest, ReviewRequest, ScoringConfigSchema, ScoringConfigUpdate, SessionCreateRequest, SessionCreatedResponse, SessionDetailResponse, SessionStatusResponse, ViolationRequest
+from app.schemas.api_models import DEFAULT_SCORING_CONFIG, AudioAnalysisResponse, EventResponse, EventScoreUpdateRequest, FrameAnalysisResponse, HeartbeatCheckResponse, IdentityResetRequest, ManualOffenseRequest, ReviewRequest, ScoringConfigSchema, ScoringConfigUpdate, SessionCreateRequest, SessionCreatedResponse, SessionDetailResponse, SessionStatusResponse, ViolationRequest
 from app.schemas.api_models import effective_scoring_config
 from app.core.evidence_storage import decrypt, encrypt, evidence_root, safe_path, write_evidence
 from app.ml.risk_scoring import calculate_risk, calculate_warning_level
@@ -111,9 +113,24 @@ def _to_detail_response(db, session, threshold=None):
     return SessionDetailResponse(**_to_status_response(session, max_score_threshold=threshold).model_dump(), events=[_to_event_response(event) for event in events], event_count=count, has_more_events=count > len(events))
 
 
+def _is_audio_evidence(path: str | None) -> bool:
+    return bool(path and Path(path).name.startswith("audio_"))
+
+
 def _to_event_response(event):
     observation = event.event_type.startswith("observation_") or (event.event_type == "heartbeat_gap" and event.points == 0)
-    return EventResponse(id=event.id, event_type=event.event_type, description=event.description, points=event.points, exam_policy_points=event.exam_policy_points, category="observation" if observation else "review_signal", snapshot_url=f"/sessions/{event.session_id}/events/{event.id}/snapshot" if event.snapshot_path else None, created_at=event.created_at)
+    is_audio = _is_audio_evidence(event.snapshot_path)
+    return EventResponse(
+        id=event.id,
+        event_type=event.event_type,
+        description=event.description,
+        points=event.points,
+        exam_policy_points=event.exam_policy_points,
+        category="observation" if observation else "review_signal",
+        snapshot_url=f"/sessions/{event.session_id}/events/{event.id}/snapshot" if event.snapshot_path and not is_audio else None,
+        audio_url=f"/sessions/{event.session_id}/events/{event.id}/audio" if is_audio else None,
+        created_at=event.created_at,
+    )
 
 
 def _enqueue(db, session, data, revoked=False):
@@ -380,7 +397,7 @@ def get_event_snapshot(session_id: int, event_id: int, db: Session = Depends(get
     session = _get_session_or_404(db, session_id)
     principal = authorize(session, x_api_key, x_session_token)
     event = db.query(ProctorEvent).filter_by(id=event_id, session_id=session_id).first()
-    if not event or not event.snapshot_path:
+    if not event or not event.snapshot_path or _is_audio_evidence(event.snapshot_path):
         raise HTTPException(404, "Evidence snapshot not found")
     path = safe_path(event.snapshot_path, EVIDENCE_DIR)
     try:
@@ -392,6 +409,26 @@ def get_event_snapshot(session_id: int, event_id: int, db: Session = Depends(get
     _audit(db, principal, "evidence_accessed", session.id, event_id=event_id)
     db.commit()
     return Response(contents, media_type="image/jpeg")
+
+
+@router.get("/{session_id}/events/{event_id}/audio")
+def get_event_audio(session_id: int, event_id: int, db: Session = Depends(get_db), x_api_key: str | None = Header(None), x_session_token: str | None = Header(None)):
+    session = _get_session_or_404(db, session_id)
+    principal = authorize(session, x_api_key, x_session_token, admin=True)
+    event = db.query(ProctorEvent).filter_by(id=event_id, session_id=session_id).first()
+    if not event or not _is_audio_evidence(event.snapshot_path):
+        raise HTTPException(404, "Audio evidence not found")
+    path = safe_path(event.snapshot_path, EVIDENCE_DIR)
+    try:
+        stored = decrypt(path.read_bytes())
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Audio evidence file missing") from exc
+    except OSError as exc:
+        raise HTTPException(503, "Evidence storage unavailable") from exc
+    payload, media_type = decode_audio_evidence(stored, event.snapshot_path)
+    _audit(db, principal, "audio_evidence_accessed", session.id, event_id=event_id)
+    db.commit()
+    return Response(payload, media_type=media_type, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/{session_id}/analyze-frame", response_model=FrameAnalysisResponse)
@@ -456,6 +493,107 @@ def analyze_frame(session_id: int, frame: UploadFile = File(...), x_frame_challe
     status = _finish(db, session, spoken_warning=analysis["spoken_warning"])
     data = {**analysis, **status.model_dump(), **vlm, "snapshot_saved": bool(snapshot), "events_triggered": [], "visual_proposals": [proposal_summary(row) for row in proposals], "spoken_warning": analysis["spoken_warning"], "spoken_warning_cooldown_seconds": scoring["movement_reminder_cooldown_seconds"], "observations_recorded": bool(observation_events or gap_warnings), "next_frame_challenge": next_challenge, "next_frame_challenge_expires_at": next_expires}
     return FrameAnalysisResponse(**data)
+
+
+@router.post("/{session_id}/analyze-audio", response_model=AudioAnalysisResponse)
+def analyze_audio(session_id: int, audio: UploadFile = File(...), db: Session = Depends(get_db), x_api_key: str | None = Header(None), x_session_token: str | None = Header(None)):
+    """Run server-side spectral voice detection; store compressed audio evidence only when speech triggers."""
+    session = _get_session_or_404(db, session_id)
+    authorize(session, x_api_key, x_session_token)
+    _require_active_session(session)
+    if not allowed("audio:" + str(session.id), 60):
+        raise HTTPException(429, "Audio rate limit exceeded", headers={"Retry-After": "60"})
+    raw = audio.file.read(AUDIO_CONFIG.max_audio_bytes + 1)
+    samples, sample_rate, container = decode_audio(raw)
+    analysis = analyze_audio_samples(samples, sample_rate)
+    now = datetime.utcnow()
+    session.last_heartbeat_at = now
+    scoring = _get_effective_scoring_config(db, session)
+    audio_saved, event_id, audio_url = False, None, None
+    committed_via_finish = False
+
+    if analysis["speech_detected"]:
+        latest_voice = (
+            db.query(ProctorEvent)
+            .filter(
+                ProctorEvent.session_id == session.id,
+                ProctorEvent.event_type.in_(("background_audio", "observation_exam_policy_voice")),
+            )
+            .order_by(ProctorEvent.created_at.desc(), ProctorEvent.id.desc())
+            .first()
+        )
+        in_cooldown = bool(
+            latest_voice and (now - latest_voice.created_at).total_seconds() < AUDIO_CONFIG.cooldown_seconds
+        )
+        if not in_cooldown:
+            attempt = session.course_attempt if session.course_attempt and session.course_attempt.status == "active" else None
+            if attempt is not None:
+                from app.api.attempt_api import ExamPolicy, apply_policy_limits, record_policy_warning
+
+                policy = ExamPolicy.model_validate_json(attempt.policy_json)
+                if policy.voice_monitoring:
+                    encoded, suffix = prepare_audio_evidence(samples, sample_rate, raw, container)
+                    rel_path = f"session_{session.id}/audio_{uuid.uuid4().hex}.{suffix}"
+                    write_evidence(rel_path, encoded, EVIDENCE_DIR)
+                    db.info.setdefault("new_evidence", []).append(safe_path(rel_path, EVIDENCE_DIR))
+                    attempt.last_voice_at = now
+                    record_policy_warning(db, attempt, session, policy, "voice", now)
+                    db.flush()
+                    event = (
+                        db.query(ProctorEvent)
+                        .filter_by(session_id=session.id, event_type="observation_exam_policy_voice", created_at=now)
+                        .order_by(ProctorEvent.id.desc())
+                        .first()
+                    )
+                    if event is not None:
+                        event.snapshot_path = rel_path
+                        event_id = event.id
+                        audio_url = f"/sessions/{session.id}/events/{event.id}/audio"
+                    apply_policy_limits(db, attempt, session, policy, commit=False)
+                    status = _finish(db, session)
+                    audio_saved = True
+                    committed_via_finish = True
+            else:
+                encoded, suffix = prepare_audio_evidence(samples, sample_rate, raw, container)
+                rel_path = f"session_{session.id}/audio_{uuid.uuid4().hex}.{suffix}"
+                write_evidence(rel_path, encoded, EVIDENCE_DIR)
+                db.info.setdefault("new_evidence", []).append(safe_path(rel_path, EVIDENCE_DIR))
+                points = scoring["background_audio_points"]
+                description = f"Speech detected ({analysis['voiced_ms']}ms)"
+                event = ProctorEvent(
+                    session_id=session.id,
+                    event_type="background_audio",
+                    description=description,
+                    points=points,
+                    snapshot_path=rel_path,
+                    created_at=now,
+                )
+                db.add(event)
+                db.flush()
+                event_id = event.id
+                audio_url = f"/sessions/{session.id}/events/{event.id}/audio"
+                session.suspicious_score += points
+                session.latest_event = description
+                _apply_termination_if_needed(session, now, scoring)
+                status = _finish(db, session)
+                audio_saved = True
+                committed_via_finish = True
+
+    if not committed_via_finish:
+        db.commit()
+        db.refresh(session)
+        status = _to_status_response(session, max_score_threshold=scoring["max_score_threshold"])
+
+    return AudioAnalysisResponse(
+        **status.model_dump(),
+        speech_detected=analysis["speech_detected"],
+        confidence=analysis["confidence"],
+        duration_ms=analysis["duration_ms"],
+        voiced_ms=analysis["voiced_ms"],
+        audio_saved=audio_saved,
+        event_id=event_id,
+        audio_url=audio_url,
+    )
 
 
 @router.post("/{session_id}/violation", response_model=SessionStatusResponse)

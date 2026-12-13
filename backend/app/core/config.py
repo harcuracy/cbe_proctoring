@@ -48,7 +48,21 @@ class RuntimeConfig:
     evidence_jpeg_quality: int = 75
 
 
+@dataclass(frozen=True)
+class AudioDetectionConfig:
+    max_audio_bytes: int = 1_048_576
+    min_duration_seconds: float = 0.25
+    max_duration_seconds: float = 15.0
+    target_sample_rate: int = 16000
+    frame_ms: int = 30
+    speech_rms_threshold: float = 0.015
+    speech_band_ratio_min: float = 0.55
+    min_voiced_ms: int = 350
+    cooldown_seconds: float = 5.0
+
+
 FACE_CONFIG = FaceDetectionConfig()
 OBJECT_CONFIG = ObjectDetectionConfig()
 GLASSES_CONFIG = GlassesDetectionConfig()
 RUNTIME_CONFIG = RuntimeConfig()
+AUDIO_CONFIG = AudioDetectionConfig()

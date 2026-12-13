@@ -63,11 +63,14 @@ register("policy:write", "PUT /sessions/scoring-config", "PUT /sessions/{session
 register("sessions:read", "GET /sessions", "GET /sessions/{session_id}", "GET /sessions/{session_id}/events", "GET /sessions/{session_id}/audit")
 register("sessions:write", "POST /sessions", "POST /sessions/check-heartbeats", "POST /sessions/{session_id}/end",
          "POST /sessions/{session_id}/rotate-token", "POST /sessions/{session_id}/frame-challenge",
-         "POST /sessions/{session_id}/analyze-frame", "POST /sessions/{session_id}/violation")
+         "POST /sessions/{session_id}/analyze-frame", "POST /sessions/{session_id}/analyze-audio",
+         "POST /sessions/{session_id}/violation")
 register("sessions:delete", "DELETE /sessions/{session_id}")
 register("identity:write", "POST /sessions/{session_id}/enroll-face", "POST /sessions/{session_id}/reset-identity")
 register("evidence:read", "GET /exam-attempts/{attempt_id}/second-camera/frame",
-         "GET /sessions/{session_id}/events/{event_id}/snapshot", "GET /sessions/{session_id}/vlm-reviews",
+         "GET /sessions/{session_id}/events/{event_id}/snapshot",
+         "GET /sessions/{session_id}/events/{event_id}/audio",
+         "GET /sessions/{session_id}/vlm-reviews",
          "GET /sessions/{session_id}/vlm-reviews/{review_id}", "GET /sessions/{session_id}/vlm-reviews/{review_id}/frames/{frame_index}",
          "GET /sessions/{session_id}/visual-proposals", "GET /sessions/{session_id}/visual-proposals/{proposal_id}/snapshot")
 register("reviews:write", "POST /sessions/{session_id}/vlm-reviews", "POST /sessions/{session_id}/visual-proposals/{proposal_id}/review",

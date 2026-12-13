@@ -29,6 +29,7 @@ ADMIN_ONLY = {
     ("patch", "/sessions/{session_id}/events/{event_id}"),
     ("post", "/sessions/{session_id}/manual-offense"),
     ("post", "/sessions/{session_id}/review"),
+    ("get", "/sessions/{session_id}/events/{event_id}/audio"),
     ("get", "/sessions/{session_id}/audit"),
     ("delete", "/sessions/{session_id}"),
 }
@@ -60,6 +61,7 @@ def rate_limits(method, path):
         ("post", "/second-cameras/{pair_id}/claim"): ("pair", 10),
         ("post", "/second-cameras/{pair_id}/challenge"): ("pair", 60),
         ("post", "/second-cameras/{pair_id}/frame"): ("pair", 40),
+        ("post", "/sessions/{session_id}/analyze-audio"): ("session", 60),
         ("post", "/second-cameras/{pair_id}/offer"): ("pair", 10),
         ("post", "/exam-attempts/{attempt_id}/second-camera/answer"): ("pair", 10),
         ("post", "/exams/generate"): ("organization:stateless_generation", 5),
@@ -146,6 +148,14 @@ def build_openapi(app):
                                     or path == "/sessions/{session_id}/vlm-reviews/{review_id}/frames/{frame_index}"):
                 responses["200"] = {"description": "Authorized evidence image; fetch with the appropriate credential and display a blob URL.",
                     "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}}
+            if method == "get" and path.endswith("/audio"):
+                responses["200"] = {"description": "Authorized compressed speech-only audio evidence clip.",
+                    "content": {
+                        "audio/wav": {"schema": {"type": "string", "format": "binary"}},
+                        "audio/webm": {"schema": {"type": "string", "format": "binary"}},
+                        "audio/ogg": {"schema": {"type": "string", "format": "binary"}},
+                        "audio/mp4": {"schema": {"type": "string", "format": "binary"}},
+                    }}
             for code in sorted(codes):
                 description, example = ERRORS[code]
                 responses.setdefault(code, {"description": description, "content": {"application/json": {

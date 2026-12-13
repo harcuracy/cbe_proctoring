@@ -163,7 +163,7 @@ async function equipment() {
     const {MicVAD} = await import('@ricky0123/vad-web');
     const assets = new URL('./monitor-assets/', location.href).href;
     detector = await MicVAD.new({model: 'v5', baseAssetPath: assets, onnxWASMBasePath: assets, startOnLoad: false,
-      minSpeechMs: 1000, redemptionMs: 800, positiveSpeechThreshold: 0.7, negativeSpeechThreshold: 0.4,
+      minSpeechMs: 400, redemptionMs: 800, positiveSpeechThreshold: 0.55, negativeSpeechThreshold: 0.35,
       getStream: async () => new MediaStream(media.getAudioTracks()), pauseStream: async () => {},
       resumeStream: async () => new MediaStream(media.getAudioTracks()),
       ortConfig: ort => { ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false; ort.env.logLevel = 'error'; },
